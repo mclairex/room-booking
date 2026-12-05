@@ -1,0 +1,198 @@
+# Backlog de Desenvolvimento — Sala Livre
+
+## 1. Objetivo
+
+Organizar e acompanhar as atividades necessárias para o desenvolvimento do sistema, garantindo a rastreabilidade dos requisitos e a priorização das funcionalidades obrigatórias.
+
+## 2. Prioridades
+
+- P0 — Obrigatório e crítico.
+- P1 — Obrigatório.
+- P2 — Complementar.
+- P3 — Opcional.
+
+## 3. Planejamento
+
+### Fase 01 — Planejamento e documentação
+
+Prioridade: P0
+
+- [x] Analisar os requisitos do desafio.
+- [x] Definir a estrutura Monorepo.
+- [x] Definir a proposta inicial da stack tecnológica.
+- [x] Definir a estratégia inicial de utilização de agentes.
+- [x] Consolidar a documentação de requisitos.
+- [ ] Finalizar a modelagem de dados.
+- [ ] Validar a arquitetura proposta.
+- [ ] Definir os contratos dos endpoints.
+- [ ] Definir as estratégias de concorrência.
+
+### Fase 02 — Configuração do ambiente
+
+Prioridade: P0
+
+- [x] Verificar as ferramentas instaladas.
+- [x] Inicializar o repositório Git.
+- [x] Criar os diretórios do Monorepo.
+- [x] Criar o ambiente virtual Python.
+- [x] Ativar o ambiente virtual.
+- [x] Configurar o arquivo `.gitignore`.
+- [x] Consolidar os arquivos de instruções dos agentes.
+- [ ] Instalar as dependências do backend.
+- [ ] Gerar o arquivo de dependências.
+- [ ] Inicializar a aplicação FastAPI.
+- [ ] Configurar o PostgreSQL.
+- [ ] Configurar o Docker Compose.
+- [ ] Configurar as variáveis de ambiente.
+- [ ] Configurar o SQLAlchemy.
+- [ ] Configurar o Alembic.
+- [ ] Validar a execução inicial da aplicação.
+- [ ] Realizar o primeiro commit.
+
+### Fase 03 — Autenticação e autorização
+
+Prioridade: P0
+
+- [ ] Implementar a entidade de usuários.
+- [ ] Criar a migration de usuários.
+- [ ] Implementar o cadastro de usuários.
+- [ ] Implementar hash de senhas.
+- [ ] Implementar autenticação.
+- [ ] Implementar geração e validação de JWT.
+- [ ] Implementar controle de papéis.
+- [ ] Definir o provisionamento de administradores.
+- [ ] Impedir elevação indevida de privilégios.
+- [ ] Implementar testes de autenticação e autorização.
+
+### Fase 04 — Gerenciamento de salas
+
+Prioridade: P1
+
+- [ ] Implementar a entidade de salas.
+- [ ] Criar a migration de salas.
+- [ ] Implementar cadastro de salas.
+- [ ] Implementar edição de salas.
+- [ ] Implementar listagem de salas.
+- [ ] Implementar desativação de salas.
+- [ ] Implementar controle de permissões.
+- [ ] Implementar testes do gerenciamento de salas.
+
+### Fase 05 — Gerenciamento de reservas
+
+Prioridade: P0
+
+- [ ] Implementar a entidade de reservas.
+- [ ] Criar a migration de reservas.
+- [ ] Implementar criação de reservas.
+- [ ] Implementar prevenção de sobreposição de horários.
+- [ ] Implementar controle de concorrência.
+- [ ] Implementar validação de horários passados.
+- [ ] Implementar validação de duração.
+- [ ] Implementar validação do horário de funcionamento.
+- [ ] Implementar limite de reservas futuras por usuário.
+- [ ] Implementar restrição de reservas em salas inativas.
+- [ ] Implementar listagem de reservas.
+- [ ] Implementar filtros administrativos.
+- [ ] Implementar paginação.
+- [ ] Implementar cancelamento de reservas.
+- [ ] Implementar validação da antecedência de cancelamento.
+- [ ] Implementar controle de permissões.
+- [ ] Implementar testes das regras de negócio.
+
+### Fase 06 — Disponibilidade
+
+Prioridade: P1
+
+- [ ] Definir o contrato do endpoint.
+- [ ] Consultar reservas ativas por sala e data.
+- [ ] Calcular os intervalos livres.
+- [ ] Tratar salas inativas.
+- [ ] Implementar o endpoint de disponibilidade.
+- [ ] Implementar testes de disponibilidade.
+
+### Fase 07 — Qualidade e segurança
+
+Prioridade: P0
+
+- [ ] Revisar validações dos endpoints.
+- [ ] Padronizar respostas de erro.
+- [ ] Revisar códigos HTTP.
+- [ ] Revisar autenticação e autorização.
+- [ ] Revisar integridade referencial.
+- [ ] Revisar o controle de concorrência.
+- [ ] Validar os testes automatizados.
+- [ ] Revisar exposição de informações sensíveis.
+- [ ] Validar execução das migrations em ambiente limpo.
+
+### Fase 08 — Funcionalidades complementares
+
+Prioridade: P2/P3
+
+- [ ] Implementar seed de dados.
+- [ ] Implementar logs estruturados.
+- [ ] Implementar health check.
+- [ ] Implementar rate limiting no login.
+- [ ] Avaliar necessidade de cache de disponibilidade.
+- [ ] Configurar pipeline de integração contínua.
+- [ ] Avaliar possibilidade de deploy público.
+- [ ] Inicializar a aplicação frontend.
+- [ ] Implementar interface mínima de autenticação e reservas.
+- [ ] Integrar frontend e backend.
+- [ ] Elaborar diagramas técnicos.
+
+### Fase 09 — Documentação e entrega
+
+Prioridade: P0
+
+- [ ] Revisar a documentação dos endpoints.
+- [ ] Elaborar instruções de execução.
+- [ ] Elaborar instruções de execução dos testes.
+- [ ] Consolidar as decisões arquiteturais.
+- [ ] Documentar a estratégia de concorrência.
+- [ ] Documentar limitações e trade-offs.
+- [ ] Consolidar o registro de utilização de IA.
+- [ ] Validar a execução por Docker Compose.
+- [ ] Revisar o histórico de commits.
+- [ ] Revisar o README.
+- [ ] Preparar a entrega final.
+
+## 4. Rastreabilidade das regras de negócio
+
+| Regra | Implementação | Testes |
+|---|---|---|
+| R1 — Sobreposição e concorrência | Pendente | Pendente |
+| R2 — Horários passados | Pendente | Pendente |
+| R3 — Duração da reserva | Pendente | Pendente |
+| R4 — Horário de funcionamento | Pendente | Pendente |
+| R5 — Limite de reservas | Pendente | Pendente |
+| R6 — Antecedência de cancelamento | Pendente | Pendente |
+| R7 — Sala inativa | Pendente | Pendente |
+
+## 5. Critérios de conclusão
+
+Uma atividade somente deverá ser considerada concluída quando:
+
+- A implementação atender aos requisitos correspondentes.
+- O código tiver sido revisado.
+- Os testes relevantes tiverem sido executados, quando aplicável.
+- A documentação tiver sido atualizada, quando necessário.
+- Não existirem pendências críticas relacionadas à atividade.
+
+## 6. Orientações para os agentes
+
+Antes de iniciar uma atividade:
+
+1. Consultar os requisitos.
+2. Consultar a arquitetura e as decisões técnicas.
+3. Identificar dependências e atividades relacionadas.
+4. Respeitar o escopo solicitado.
+
+Após concluir uma atividade:
+
+1. Informar as alterações realizadas.
+2. Informar os arquivos afetados.
+3. Registrar os resultados dos testes.
+4. Informar limitações e pendências.
+5. Atualizar o backlog de acordo com o progresso efetivamente validado.
+
+Nenhuma atividade deverá ser marcada como concluída sem evidências suficientes de sua execução.

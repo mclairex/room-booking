@@ -1,0 +1,218 @@
+# Arquitetura de Software — Sala Livre
+
+## 1. Visão geral
+
+O Sala Livre será desenvolvido utilizando uma arquitetura de repositório Monorepo, mantendo as aplicações de backend e frontend em um único repositório Git.
+
+As aplicações possuirão responsabilidades, dependências e ambientes de execução independentes.
+
+O backend será responsável pela autenticação, autorização, processamento das regras de negócio e persistência dos dados.
+
+O frontend será responsável pela apresentação das informações e interação dos usuários com a API.
+
+## 2. Stack tecnológica
+
+### Backend
+
+- Python 3.12
+- FastAPI
+- SQLAlchemy
+- Alembic
+- Pydantic
+- PostgreSQL
+- Psycopg
+- JWT
+- Argon2
+- Pytest
+
+### Frontend
+
+- Next.js
+- React
+- TypeScript
+- Tailwind CSS
+
+### Infraestrutura e ferramentas
+
+- Docker
+- Docker Compose
+- Git
+- GitHub
+- OpenAPI/Swagger
+
+A stack representa a proposta tecnológica inicial e deverá ser atualizada caso ocorram alterações durante o desenvolvimento.
+
+## 3. Estrutura planejada do repositório
+
+```
+sala-livre/
+├── backend/
+│   ├── app/
+│   │   ├── core/
+│   │   ├── db/
+│   │   ├── models/
+│   │   ├── schemas/
+│   │   ├── routers/
+│   │   ├── services/
+│   │   └── main.py
+│   ├── alembic/
+│   ├── tests/
+│   ├── alembic.ini
+│   ├── requirements.txt
+│   └── Dockerfile
+├── frontend/
+├── docs/
+│   ├── requirements.md
+│   ├── architecture.md
+│   ├── decisions.md
+│   ├── ai-usage.md
+│   └── tasks.md
+├── AGENTS.md
+├── CLAUDE.md
+├── .env.example
+├── .gitignore
+├── docker-compose.yml
+└── README.md
+```
+
+A estrutura deverá evoluir de acordo com as necessidades reais do projeto. Diretórios e abstrações não deverão ser criados sem uma responsabilidade definida.
+
+## 4. Arquitetura do backend
+
+O backend adotará uma arquitetura em camadas, priorizando a separação de responsabilidades, a legibilidade e a facilidade de manutenção.
+
+### 4.1. Routers
+
+Responsáveis por:
+
+- Definir os endpoints da API.
+- Receber requisições HTTP.
+- Aplicar dependências de autenticação e autorização.
+- Encaminhar operações para a camada de serviços.
+- Retornar respostas HTTP adequadas.
+
+Os routers não deverão concentrar regras de negócio complexas.
+
+### 4.2. Schemas
+
+Responsáveis por:
+
+- Definir contratos de entrada e saída.
+- Validar tipos e formatos dos dados.
+- Serializar respostas.
+- Impedir a exposição indevida de informações sensíveis.
+
+### 4.3. Services
+
+Responsáveis por:
+
+- Implementar as regras de negócio.
+- Coordenar operações de persistência.
+- Gerenciar os limites das transações.
+- Garantir o cumprimento das restrições funcionais.
+
+### 4.4. Models
+
+Responsáveis por:
+
+- Representar as entidades persistidas no banco.
+- Definir relacionamentos entre entidades.
+- Representar restrições de integridade.
+- Realizar o mapeamento objeto-relacional por meio do SQLAlchemy.
+
+### 4.5. Database
+
+Responsável por:
+
+- Configurar a conexão com o PostgreSQL.
+- Gerenciar sessões de banco de dados.
+- Disponibilizar mecanismos de persistência.
+- Garantir a integridade das informações.
+
+### 4.6. Core
+
+Responsável pelas configurações e mecanismos compartilhados da aplicação, incluindo:
+
+- Variáveis de ambiente.
+- Configurações de segurança.
+- Autenticação.
+- Tratamento de exceções.
+
+Uma camada de repositories poderá ser introduzida caso exista uma necessidade concreta de isolamento ou reutilização das operações de persistência.
+
+## 5. Modelagem de dados preliminar
+
+O sistema possuirá inicialmente três entidades principais:
+
+### Users
+
+Responsável pelo armazenamento dos usuários, credenciais e papéis de acesso.
+
+### Rooms
+
+Responsável pelo armazenamento das salas de reunião e seus estados administrativos.
+
+### Reservations
+
+Responsável pelo armazenamento das reservas, seus horários, usuários, salas e estados.
+
+### Relacionamentos
+
+- Um usuário pode possuir várias reservas.
+- Uma sala pode possuir várias reservas.
+- Cada reserva pertence a um usuário e a uma sala.
+
+Os tipos de dados, constraints, índices e estratégias de concorrência serão definidos durante a modelagem e implementação.
+
+## 6. Segurança
+
+A aplicação deverá:
+
+- Armazenar senhas utilizando hash seguro.
+- Utilizar autenticação baseada em token.
+- Validar permissões no backend.
+- Impedir a elevação indevida de privilégios.
+- Proteger credenciais por meio de variáveis de ambiente.
+- Impedir a exposição de senhas e hashes nas respostas da API.
+
+## 7. Concorrência e integridade
+
+A aplicação deverá garantir que reservas simultâneas não produzam conflitos de horários.
+
+A estratégia deverá considerar mecanismos transacionais e restrições oferecidas pelo PostgreSQL.
+
+Também deverão ser consideradas condições de corrida relacionadas ao limite de reservas por usuário e à desativação de salas.
+
+A solução definitiva deverá ser registrada em `docs/decisions.md`.
+
+## 8. Estratégia de testes
+
+Os testes deverão contemplar:
+
+- Regras de negócio R1 a R7.
+- Autenticação e autorização.
+- Validação dos dados de entrada.
+- Tratamento de erros.
+- Integridade dos dados.
+- Requisições concorrentes.
+
+Os testes de integração relacionados à concorrência deverão utilizar PostgreSQL, evitando diferenças de comportamento entre bancos de dados.
+
+## 9. Princípios de engenharia
+
+O desenvolvimento deverá priorizar:
+
+- KISS — Simplicidade.
+- YAGNI — Implementação proporcional às necessidades.
+- DRY — Redução de duplicações relevantes.
+- SOLID — Aplicação adequada dos princípios de orientação a objetos.
+- Separation of Concerns — Separação de responsabilidades.
+- Segurança e integridade dos dados.
+
+Não deverão ser introduzidas abstrações, dependências ou padrões arquiteturais sem justificativa técnica.
+
+## 10. Documentação
+
+Este documento deverá permanecer consistente com a arquitetura efetivamente implementada.
+
+Alterações arquiteturais relevantes deverão ser registradas em `docs/decisions.md`.
