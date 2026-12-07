@@ -113,6 +113,22 @@ A inclusão de uma ferramenta nesta seção não significa que ela já tenha sid
 
 **Observações:** Sem alterações no serviço de cadastro, commits ou pushes. Os testes específicos do serviço ainda não foram criados.
 
+### 07/12/2026 — Mentoria e testes do serviço de cadastro
+
+**Ferramenta:** Codex.
+
+**Categoria:** Planejamento / Revisão / Testes / Documentação.
+
+**Objetivo:** Revisar a base existente de autenticação e validar incrementalmente o serviço de cadastro, com explicações sobre sessões, transações e rollback e comparações com Laravel.
+
+**Contribuição:** Análise dos requisitos, arquitetura, documentação e código existente, sem alterações iniciais. Orientação para a desenvolvedora escrever o primeiro teste de persistência, papel `user` e hash Argon2id. Após autorização explícita, inclusão do teste de e-mail duplicado, preservação do usuário original e reutilização da sessão após rollback. Registro desta contribuição autorizado posteriormente pela desenvolvedora.
+
+**Arquivos afetados:** `backend/tests/test_auth_service.py` e `docs/ai-usage.md`. O serviço existente em `backend/app/services/auth.py` foi lido, sem alterações.
+
+**Validação:** A desenvolvedora executou o primeiro teste e informou sua aprovação após configurar `TEST_DATABASE_URL`. Após a inclusão do segundo teste, Codex executou `python -m pytest tests/test_auth_service.py -v` no ambiente virtual do backend: dois testes passaram no PostgreSQL, usando schemas temporários isolados. Houve um aviso de permissão ao gravar o cache do Pytest; os testes foram executados e aprovados.
+
+**Limitações:** Esta execução contemplou apenas os dois testes do serviço de cadastro. Não valida endpoints HTTP, login, JWT, autorização ou concorrência de cadastros. Nenhum commit ou push foi executado.
+
 ## 5. Modelo de registro
 
 ### DD/MM/AAAA — Título da atividade
