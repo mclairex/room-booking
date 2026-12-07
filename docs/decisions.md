@@ -267,7 +267,7 @@ O fluxo exige manter as branches sincronizadas e validar as alterações antes d
 
 ## ADR-010 — Configuração inicial do JWT
 
-**Status:** Configuração implementada; emissão e validação de tokens pendentes.
+**Status:** Configuração e função de geração implementadas; login HTTP e validação de tokens recebidos pendentes.
 
 ### Contexto
 
@@ -289,7 +289,7 @@ Uma única API pode assinar e verificar tokens com uma chave compartilhada, sem 
 
 ### Trade-offs
 
-Quem conhece a chave HS256 pode emitir tokens; sua troca invalida os tokens assinados com a chave anterior quando o verificador deixa de aceitá-la. Trinta minutos é um valor inicial técnico, ajustável por ambiente, não um requisito da GreenWave. O limite de caracteres não comprova aleatoriedade; a geração deve usar uma fonte criptograficamente segura. `SecretStr` reduz exposição acidental, mas não substitui o cuidado com logs e acesso explícito ao segredo. A configuração ainda não implementa JWT nem refresh tokens.
+Quem conhece a chave HS256 pode emitir tokens; sua troca invalida os tokens assinados com a chave anterior quando o verificador deixa de aceitá-la. Trinta minutos é um valor inicial técnico, ajustável por ambiente, não um requisito da GreenWave. O limite de caracteres não comprova aleatoriedade; a geração deve usar uma fonte criptograficamente segura. `SecretStr` reduz exposição acidental, mas não substitui o cuidado com logs e acesso explícito ao segredo. `create_access_token` gera tokens com o ID do usuário como `sub` textual e instantes `iat` e `exp` em UTC, sem credenciais ou papéis no payload. Não há login HTTP, validação de tokens recebidos ou refresh tokens implementados nesta etapa.
 
 ## Decisões pendentes
 

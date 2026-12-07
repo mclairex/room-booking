@@ -65,6 +65,7 @@ Prioridade: P0
 - [x] Implementar e testar a verificação de credenciais no serviço de autenticação.
 - [ ] Implementar autenticação.
 - [x] Configurar chave secreta, algoritmo HS256 e expiração do JWT, com testes de configuração.
+- [x] Implementar e testar a geração do JWT com `sub`, `iat` e `exp`.
 - [ ] Implementar geração e validação de JWT.
 - [ ] Implementar controle de papéis.
 - [ ] Definir o provisionamento de administradores.
@@ -76,6 +77,8 @@ Validação do cadastro: 29 testes passaram na execução conjunta de `test_auth
 Validação incremental das credenciais: após adicionar `authenticate_user`, a execução dos mesmos quatro arquivos totalizou 32 testes aprovados. Os três novos casos verificam credenciais válidas, senha incorreta (incluindo a importância dos espaços) e e-mail inexistente. O sucesso também verifica a normalização do e-mail pelo schema. Falhas retornam a mesma exceção e mensagem; um hash fictício é verificado quando o usuário não existe para reduzir diferenças de tempo entre as tentativas, sem garantia de tempo constante. O serviço ainda não emite tokens nem está exposto em um endpoint de login.
 
 Validação da configuração JWT: nove testes verificam defaults, ocultação da chave, chave obrigatória, rejeição de chaves curtas, algoritmos não permitidos, expiração inválida e expiração configurável. A execução da suíte completa totalizou 55 testes aprovados, incluindo integração PostgreSQL. Emissão e validação de tokens permanecem pendentes; detalhes da configuração estão na ADR-010.
+
+Validação da geração JWT: quatro novos testes verificam os campos emitidos, prazo configurado de expiração, assinatura com a chave correta, uso de HS256 e rejeição pela biblioteca de um token expirado. A suíte completa totalizou 59 testes aprovados, incluindo PostgreSQL. `create_access_token` está implementada, mas ainda não há endpoint de login ou função da aplicação para validar tokens recebidos.
 
 ### Fase 04 — Gerenciamento de salas
 
