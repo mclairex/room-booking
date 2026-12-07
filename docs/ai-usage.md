@@ -81,6 +81,22 @@ A inclusão de uma ferramenta nesta seção não significa que ela já tenha sid
 
 **Limitações:** Não foram implementados autenticação, hash Argon2id, endpoints de negócio, exclusion constraint ou bloqueios transacionais. Os testes não representam cobertura completa de R1 a R7. Não foram realizados commits ou pushes.
 
+### 06/12/2026 — Documentação do fluxo de branches
+
+**Ferramenta:** Codex.
+
+**Categoria:** Documentação.
+
+**Objetivo:** Registrar a decisão da desenvolvedora de utilizar `main` para versões estáveis e `dev` para desenvolvimento, integrando módulos após implementação e validação.
+
+**Contribuição:** Organização da decisão na ADR-009, com contexto, justificativas, alternativas e trade-offs. A escolha do fluxo foi fornecida e autorizada pela desenvolvedora.
+
+**Arquivos afetados:** `docs/decisions.md` e `docs/ai-usage.md`.
+
+**Validação:** Revisão do diff e verificação de whitespace. Não se aplica execução de testes de código a esta alteração exclusivamente documental.
+
+**Observações:** Nenhuma branch foi criada ou alterada; nenhum merge, commit ou push foi executado.
+
 ## 5. Modelo de registro
 
 ### DD/MM/AAAA — Título da atividade
