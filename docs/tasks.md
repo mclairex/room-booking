@@ -64,6 +64,7 @@ Prioridade: P0
 - [ ] Criar testes automatizados permanentes para o schema de login.
 - [x] Implementar e testar a verificação de credenciais no serviço de autenticação.
 - [ ] Implementar autenticação.
+- [x] Configurar chave secreta, algoritmo HS256 e expiração do JWT, com testes de configuração.
 - [ ] Implementar geração e validação de JWT.
 - [ ] Implementar controle de papéis.
 - [ ] Definir o provisionamento de administradores.
@@ -73,6 +74,8 @@ Prioridade: P0
 Validação do cadastro: 29 testes passaram na execução conjunta de `test_auth_api.py`, `test_auth_service.py`, `test_security.py` e `test_user_schemas.py`. O schema de login foi verificado diretamente quanto à normalização do e-mail, preservação da senha, omissão da senha em `repr` e rejeição de entradas inválidas; essas verificações ainda não estão em um arquivo de testes. Login HTTP, JWT e autorização permanecem pendentes. O cadastro público rejeita o campo `role` e o serviço atribui `user`; a validação de permissões nas rotas ainda não foi implementada.
 
 Validação incremental das credenciais: após adicionar `authenticate_user`, a execução dos mesmos quatro arquivos totalizou 32 testes aprovados. Os três novos casos verificam credenciais válidas, senha incorreta (incluindo a importância dos espaços) e e-mail inexistente. O sucesso também verifica a normalização do e-mail pelo schema. Falhas retornam a mesma exceção e mensagem; um hash fictício é verificado quando o usuário não existe para reduzir diferenças de tempo entre as tentativas, sem garantia de tempo constante. O serviço ainda não emite tokens nem está exposto em um endpoint de login.
+
+Validação da configuração JWT: nove testes verificam defaults, ocultação da chave, chave obrigatória, rejeição de chaves curtas, algoritmos não permitidos, expiração inválida e expiração configurável. A execução da suíte completa totalizou 55 testes aprovados, incluindo integração PostgreSQL. Emissão e validação de tokens permanecem pendentes; detalhes da configuração estão na ADR-010.
 
 ### Fase 04 — Gerenciamento de salas
 

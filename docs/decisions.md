@@ -265,6 +265,32 @@ Após a implementação e validação de cada módulo, integrar as alterações 
 
 O fluxo exige manter as branches sincronizadas e validar as alterações antes de cada integração. Como as funcionalidades compartilham `dev`, trabalhos incompletos podem dificultar a integração de um módulo isolado. As branches organizam o trabalho, mas não substituem testes, revisão ou cópias remotas do repositório.
 
+## ADR-010 — Configuração inicial do JWT
+
+**Status:** Configuração implementada; emissão e validação de tokens pendentes.
+
+### Contexto
+
+A verificação de credenciais já existe, mas a autenticação por token precisa de uma chave de assinatura e de um prazo de expiração explícitos.
+
+### Decisão
+
+Configurar `JWT_SECRET_KEY` como segredo obrigatório de pelo menos 32 caracteres, sem valor padrão no código. Gerar uma chave aleatória localmente e mantê-la no `.env` ignorado pelo Git. Restringir `JWT_ALGORITHM` a `HS256` e usar `ACCESS_TOKEN_EXPIRE_MINUTES` positivo, com valor inicial configurável de 30 minutos. Representar a chave com `SecretStr` para ocultá-la na representação textual e na serialização JSON das configurações.
+
+### Justificativa
+
+Uma única API pode assinar e verificar tokens com uma chave compartilhada, sem infraestrutura adicional de chaves assimétricas. Exigir configuração explícita evita uma chave padrão distribuída no repositório. A validação do algoritmo na configuração será complementada por uma lista explícita de algoritmos na futura decodificação.
+
+### Alternativas consideradas
+
+- RS256: útil quando diferentes serviços verificam tokens sem poder emiti-los, mas acrescenta gerenciamento de pares de chaves desnecessário no escopo atual.
+- Chave fixa no código: expõe o segredo e permite reutilização indevida entre ambientes.
+- Expiração sem configuração: dificulta ajustes e testes.
+
+### Trade-offs
+
+Quem conhece a chave HS256 pode emitir tokens; sua troca invalida os tokens assinados com a chave anterior quando o verificador deixa de aceitá-la. Trinta minutos é um valor inicial técnico, ajustável por ambiente, não um requisito da GreenWave. O limite de caracteres não comprova aleatoriedade; a geração deve usar uma fonte criptograficamente segura. `SecretStr` reduz exposição acidental, mas não substitui o cuidado com logs e acesso explícito ao segredo. A configuração ainda não implementa JWT nem refresh tokens.
+
 ## Decisões pendentes
 
 - Estratégia definitiva de controle de concorrência.

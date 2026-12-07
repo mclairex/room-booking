@@ -26,7 +26,7 @@ O projeto utiliza uma estrutura Monorepo, mantendo backend, frontend e documenta
 
 ## Status
 
-Projeto em desenvolvimento. A aplicação inicial, os modelos e as migrations do schema principal estão disponíveis. Autenticação e os serviços de reserva ainda não estão implementados.
+Projeto em desenvolvimento. A aplicação inicial, os modelos e as migrations do schema principal estão disponíveis. O cadastro com Argon2id e a verificação de credenciais estão implementados. Login HTTP, emissão e validação de JWT, autorização e serviços de reserva permanecem pendentes.
 
 ## Execução local — Windows / PowerShell
 
@@ -40,6 +40,14 @@ docker compose up -d db
 ```
 
 Se `.env` ou o ambiente virtual já existirem, preserve-os e confira sua configuração. Os valores de `.env.example` são exclusivos para desenvolvimento local. Ao alterar as credenciais, mantenha `DATABASE_URL` consistente com `POSTGRES_USER`, `POSTGRES_PASSWORD` e `POSTGRES_DB`. Em volumes existentes, alterar essas variáveis não troca automaticamente as credenciais do PostgreSQL.
+
+Antes de iniciar a aplicação, configure `JWT_SECRET_KEY` no `.env` da raiz com uma chave aleatória de pelo menos 32 caracteres. Para gerar e gravar uma chave quando esse campo ainda estiver vazio, execute na raiz:
+
+```powershell
+.\backend\.venv\Scripts\python.exe -c "from pathlib import Path; from secrets import token_urlsafe; from dotenv import dotenv_values, set_key; p = Path('.env'); assert p.is_file(), 'Crie o .env primeiro'; assert not dotenv_values(p).get('JWT_SECRET_KEY'), 'Preserve a chave existente'; set_key(str(p), 'JWT_SECRET_KEY', token_urlsafe(32))"
+```
+
+Não versione nem compartilhe a chave real. `JWT_ALGORITHM` aceita somente `HS256`. `ACCESS_TOKEN_EXPIRE_MINUTES` deve ser positivo e tem valor inicial de 30 minutos. Essa configuração prepara o JWT; a emissão de tokens ainda está pendente.
 
 Após o PostgreSQL estar saudável:
 
