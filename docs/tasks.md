@@ -22,7 +22,8 @@ Prioridade: P0
 - [x] Definir a proposta inicial da stack tecnológica.
 - [x] Definir a estratégia inicial de utilização de agentes.
 - [x] Consolidar a documentação de requisitos.
-- [ ] Finalizar a modelagem de dados.
+- [x] Documentar a modelagem de dados aprovada em `docs/database.md`.
+- [x] Alinhar os modelos e o schema com os atributos aprovados.
 - [ ] Validar a arquitetura proposta.
 - [ ] Definir os contratos dos endpoints.
 - [ ] Definir as estratégias de concorrência.
@@ -38,23 +39,23 @@ Prioridade: P0
 - [x] Ativar o ambiente virtual.
 - [x] Configurar o arquivo `.gitignore`.
 - [x] Consolidar os arquivos de instruções dos agentes.
-- [ ] Instalar as dependências do backend.
-- [ ] Gerar o arquivo de dependências.
-- [ ] Inicializar a aplicação FastAPI.
-- [ ] Configurar o PostgreSQL.
-- [ ] Configurar o Docker Compose.
-- [ ] Configurar as variáveis de ambiente.
-- [ ] Configurar o SQLAlchemy.
-- [ ] Configurar o Alembic.
-- [ ] Validar a execução inicial da aplicação.
-- [ ] Realizar o primeiro commit.
+- [x] Instalar as dependências do backend.
+- [x] Gerar o arquivo de dependências.
+- [x] Inicializar a aplicação FastAPI.
+- [x] Configurar o PostgreSQL.
+- [x] Configurar o Docker Compose.
+- [x] Configurar as variáveis de ambiente.
+- [x] Configurar o SQLAlchemy.
+- [x] Configurar o Alembic.
+- [x] Validar a execução inicial da aplicação.
+- [x] Realizar o primeiro commit.
 
 ### Fase 03 — Autenticação e autorização
 
 Prioridade: P0
 
-- [ ] Implementar a entidade de usuários.
-- [ ] Criar a migration de usuários.
+- [x] Implementar a entidade de usuários.
+- [x] Criar a migration de usuários.
 - [ ] Implementar o cadastro de usuários.
 - [ ] Implementar hash de senhas.
 - [ ] Implementar autenticação.
@@ -68,8 +69,8 @@ Prioridade: P0
 
 Prioridade: P1
 
-- [ ] Implementar a entidade de salas.
-- [ ] Criar a migration de salas.
+- [x] Implementar a entidade de salas.
+- [x] Criar a migration de salas.
 - [ ] Implementar cadastro de salas.
 - [ ] Implementar edição de salas.
 - [ ] Implementar listagem de salas.
@@ -81,8 +82,8 @@ Prioridade: P1
 
 Prioridade: P0
 
-- [ ] Implementar a entidade de reservas.
-- [ ] Criar a migration de reservas.
+- [x] Implementar a entidade de reservas.
+- [x] Criar a migration de reservas.
 - [ ] Implementar criação de reservas.
 - [ ] Implementar prevenção de sobreposição de horários.
 - [ ] Implementar controle de concorrência.
@@ -122,7 +123,7 @@ Prioridade: P0
 - [ ] Revisar o controle de concorrência.
 - [ ] Validar os testes automatizados.
 - [ ] Revisar exposição de informações sensíveis.
-- [ ] Validar execução das migrations em ambiente limpo.
+- [x] Validar execução e reversão das migrations em schemas PostgreSQL isolados.
 
 ### Fase 08 — Funcionalidades complementares
 
@@ -162,7 +163,7 @@ Prioridade: P0
 |---|---|---|
 | R1 — Sobreposição e concorrência | Pendente | Pendente |
 | R2 — Horários passados | Pendente | Pendente |
-| R3 — Duração da reserva | Pendente | Pendente |
+| R3 — Duração da reserva | CHECK implementada; validação HTTP pendente | Limites de 30 minutos e 4 horas e valores inválidos testados no PostgreSQL |
 | R4 — Horário de funcionamento | Pendente | Pendente |
 | R5 — Limite de reservas | Pendente | Pendente |
 | R6 — Antecedência de cancelamento | Pendente | Pendente |

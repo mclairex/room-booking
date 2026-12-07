@@ -179,11 +179,64 @@ O frontend poderá possuir um escopo reduzido ou não ser entregue caso o tempo 
 
 ---
 
+## ADR-007 — Modelagem principal e correção incremental do schema
+
+**Status:** Aceita para os atributos aprovados; concorrência permanece proposta.
+
+### Contexto
+
+A implementação inicial apresentava divergências em relação à modelagem aprovada, e a migration `0001` já havia sido commitada e aplicada. O dicionário completo está em [database.md](database.md).
+
+### Decisão
+
+Manter três tabelas: `users`, `rooms` e `reservations`. Utilizar INTEGER com identidade, papéis e status fixos como VARCHAR(20) com CHECK, `password_hash` como TEXT, número de sala opcional sem UNIQUE e histórico de cancelamento com responsável e instante consistentes. Garantir duração de 30 minutos a 4 horas com CHECK. Criar `0002` para corrigir a estrutura, preservando a versão commitada de `0001`.
+
+### Justificativa
+
+Alinhar documentação, modelos e banco, manter a evolução rastreável e impedir estados inválidos mesmo quando a escrita não passa pelo ORM. A migração aceita a versão original e a variante local anteriormente editada de `0001`.
+
+### Alternativas consideradas
+
+- Editar novamente `0001`: não atualiza bancos que já executaram essa revisão.
+- Manter ENUMs nativos: válidos tecnicamente, mas divergentes da modelagem aprovada e com ciclo próprio de tipos no PostgreSQL.
+- Tabelas adicionais de papéis: desnecessárias para dois papéis fixos.
+- Corrigir ou truncar registros incompatíveis automaticamente: poderia modificar dados sem uma decisão explícita.
+
+### Trade-offs
+
+A migração corretiva precisa acomodar dois estados anteriores. Dados inválidos impedem sua aplicação. Seu downgrade remove os campos que não existiam na versão original e pode ser impedido por dados maiores que os limites antigos; não deve ser usado sem avaliar perda de dados.
+
+## ADR-008 — Fuso de negócio de Teresina e configuração por ambiente
+
+**Status:** Aceita.
+
+### Contexto
+
+A desenvolvedora definiu Teresina/Piauí como localidade de negócio. O nome anteriormente sugerido `America/Teresina` não existe na base IANA.
+
+### Decisão
+
+Utilizar `America/Fortaleza`, zona IANA que abrange o Piauí, conforme a [tzdb](https://github.com/eggert/tz/blob/main/zone1970.tab). Configurar essa zona na aplicação, nas sessões PostgreSQL da aplicação e do Alembic e no Compose. Utilizar TIMESTAMPTZ e objetos Python com fuso. Ler o `.env` por caminho absoluto a partir da raiz do repositório; exigir DATABASE_URL sem credenciais padrão no código.
+
+### Justificativa
+
+Aplicar as regras de dia e horário na localidade solicitada, preservar instantes e tornar a configuração independente do diretório de execução. Atualizar salas pelo ORM com `onupdate=func.now()` evita datas Python sem fuso.
+
+### Alternativas consideradas
+
+- `America/Teresina`: identificador inexistente, rejeitado por Python e PostgreSQL.
+- Fuso do sistema operacional ou diretório atual: gera diferenças entre máquinas e comandos.
+- Offset fixo: não expressa a localidade nem suas regras históricas.
+- Trigger de atualização: dispensável nesta etapa, em que a aplicação gerencia `updated_at`.
+
+### Trade-offs
+
+TIMESTAMPTZ não armazena o nome da zona original. A atualização de `updated_at` pelo ORM não cobre SQL executado diretamente. As futuras validações HTTP de R2, R4 e R6 deverão usar a zona configurada; configurar o fuso não implementa essas regras. Um `.env` válido é necessário para carregar configurações do banco. Alterar credenciais no Compose não modifica usuários de volumes PostgreSQL já existentes.
+
 ## Decisões pendentes
 
 - Estratégia definitiva de controle de concorrência.
-- Representação dos papéis de acesso.
-- Estratégia de armazenamento e conversão de datas e horários.
+- Contrato temporal de entrada e saída da API, usando o fuso já aprovado.
 - Provisionamento inicial de administradores.
 - Formato padronizado de erros.
 - Estratégia de paginação.

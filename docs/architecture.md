@@ -129,6 +129,8 @@ Responsável por:
 - Disponibilizar mecanismos de persistência.
 - Garantir a integridade das informações.
 
+Os modelos utilizam a base declarativa do SQLAlchemy e as alterações de schema são versionadas pelo Alembic. A configuração é lida do `.env` da raiz. Os instantes utilizam `TIMESTAMPTZ`; o fuso de negócio de Teresina/Piauí é representado por `America/Fortaleza` nas configurações da aplicação e das conexões PostgreSQL.
+
 ### 4.6. Core
 
 Responsável pelas configurações e mecanismos compartilhados da aplicação, incluindo:
@@ -140,7 +142,7 @@ Responsável pelas configurações e mecanismos compartilhados da aplicação, i
 
 Uma camada de repositories poderá ser introduzida caso exista uma necessidade concreta de isolamento ou reutilização das operações de persistência.
 
-## 5. Modelagem de dados preliminar
+## 5. Modelagem de dados
 
 O sistema possuirá inicialmente três entidades principais:
 
@@ -162,7 +164,7 @@ Responsável pelo armazenamento das reservas, seus horários, usuários, salas e
 - Uma sala pode possuir várias reservas.
 - Cada reserva pertence a um usuário e a uma sala.
 
-Os tipos de dados, constraints, índices e estratégias de concorrência serão definidos durante a modelagem e implementação.
+O dicionário de dados, as constraints, os índices e a distinção entre definições implementadas e propostas estão em [database.md](database.md). Esse documento centraliza os detalhes da persistência.
 
 ## 6. Segurança
 
@@ -184,6 +186,8 @@ A estratégia deverá considerar mecanismos transacionais e restrições ofereci
 Também deverão ser consideradas condições de corrida relacionadas ao limite de reservas por usuário e à desativação de salas.
 
 A solução definitiva deverá ser registrada em `docs/decisions.md`.
+
+As estratégias propostas estão detalhadas em [database.md](database.md). As CHECK constraints de duração e consistência do cancelamento estão implementadas; a exclusion constraint e os bloqueios transacionais continuam pendentes.
 
 ## 8. Estratégia de testes
 

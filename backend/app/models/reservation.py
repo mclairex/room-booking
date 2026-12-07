@@ -1,7 +1,7 @@
 import enum
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, Enum, ForeignKey, Index
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Identity, Index, String, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -14,18 +14,33 @@ class Reservation(Base):
     __tablename__ = "reservations"
     __table_args__ = (
         CheckConstraint("end_at > start_at", name="ck_reservations_end_after_start"),
+        CheckConstraint(
+            "end_at - start_at >= INTERVAL '30 minutes' "
+            "AND end_at - start_at <= INTERVAL '4 hours'",
+            name="ck_reservations_duration",
+        ),
+        CheckConstraint("status IN ('active', 'cancelled')", name="ck_reservations_status"),
+        CheckConstraint(
+            "(status = 'active' AND cancelled_at IS NULL AND cancelled_by IS NULL) OR "
+            "(status = 'cancelled' AND cancelled_at IS NOT NULL AND cancelled_by IS NOT NULL)",
+            name="ck_reservations_cancellation",
+        ),
         Index("ix_reservations_room_period", "room_id", "start_at", "end_at"),
     )
 
-    id: Mapped[int] = mapped_column(primary_key=True)
+    id: Mapped[int] = mapped_column(Identity(always=False), primary_key=True)
     room_id: Mapped[int] = mapped_column(ForeignKey("rooms.id"), nullable=False)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
     start_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     end_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    status: Mapped[ReservationStatus] = mapped_column(
-        Enum(ReservationStatus, name="reservation_status"),
+    status: Mapped[str] = mapped_column(
+        String(20),
         nullable=False,
-        default=ReservationStatus.active,
+        default=ReservationStatus.active.value,
+        server_default="active",
     )
-    created_at: Mapped[datetime] = mapped_column(server_default="now()")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    cancelled_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)

@@ -19,10 +19,54 @@ O projeto utiliza uma estrutura Monorepo, mantendo backend, frontend e documenta
 
 - [Requisitos do sistema](docs/requirements.md)
 - [Arquitetura de software](docs/architecture.md)
+- [Modelagem de dados](docs/database.md)
 - [Decisões técnicas](docs/decisions.md)
 - [Backlog de desenvolvimento](docs/tasks.md)
 - [Utilização de inteligência artificial](docs/ai-usage.md)
 
 ## Status
 
-Projeto em desenvolvimento.
+Projeto em desenvolvimento. A aplicação inicial, os modelos e as migrations do schema principal estão disponíveis. Autenticação e os serviços de reserva ainda não estão implementados.
+
+## Execução local — Windows / PowerShell
+
+Na raiz do repositório, com Python 3.12 e Docker Compose disponíveis:
+
+```powershell
+Copy-Item .env.example .env
+python -m venv backend/.venv
+.\backend\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
+docker compose up -d db
+```
+
+Se `.env` ou o ambiente virtual já existirem, preserve-os e confira sua configuração. Os valores de `.env.example` são exclusivos para desenvolvimento local. Ao alterar as credenciais, mantenha `DATABASE_URL` consistente com `POSTGRES_USER`, `POSTGRES_PASSWORD` e `POSTGRES_DB`. Em volumes existentes, alterar essas variáveis não troca automaticamente as credenciais do PostgreSQL.
+
+Após o PostgreSQL estar saudável:
+
+```powershell
+Set-Location backend
+.\.venv\Scripts\python.exe -m alembic upgrade head
+.\.venv\Scripts\python.exe -m alembic check
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
+```
+
+Acesse `http://127.0.0.1:8000/docs`. O arquivo `.env` é sempre lido da raiz do repositório, independentemente do diretório de execução.
+
+O fuso de negócio é o de Teresina/Piauí, representado pelo identificador IANA `America/Fortaleza`. A aplicação, suas conexões e o serviço PostgreSQL do Compose usam esse fuso. `America/Teresina` não é um identificador válido.
+
+## Testes
+
+Em `backend/`, configure uma URL PostgreSQL para os testes:
+
+```powershell
+$env:TEST_DATABASE_URL = "postgresql+psycopg://room_booking:room_booking@localhost:55439/room_booking"
+.\.venv\Scripts\python.exe -m pytest
+```
+
+Os testes de integração criam e removem apenas schemas temporários com nomes aleatórios. O usuário de testes precisa de permissão para criar schemas. Sem `TEST_DATABASE_URL`, esses testes são ignorados; isso não equivale à validação da integração.
+
+A suíte cobre migrations, compatibilidade com a variante local da revisão `0001`, defaults, fuso, atualização de salas, duração e consistência do cancelamento. As regras de concorrência R1, R5 e R7 e os demais serviços ainda precisam de implementação e testes.
+
+## Uso de inteligência artificial
+
+ChatGPT auxiliou na discussão da modelagem, revisão de atributos, constraints e alternativas de concorrência, conforme relato da desenvolvedora. Codex auxiliou na revisão do repositório, elaboração e organização da documentação, correções do schema e configuração e testes de integração. Os detalhes e limites de validação estão em [docs/ai-usage.md](docs/ai-usage.md).

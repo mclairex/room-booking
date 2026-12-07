@@ -1,0 +1,455 @@
+# Modelagem de Dados — Sala Livre
+
+## 1. Objetivo e status
+
+Este documento descreve a modelagem aprovada para o Sala Livre e as estratégias propostas para garantir integridade e concorrência.
+
+O sistema possuirá três tabelas principais:
+
+- `users`: usuários, credenciais e papéis de acesso.
+- `rooms`: salas de reunião e seus estados administrativos.
+- `reservations`: reservas e informações de cancelamento.
+
+A revisão `0002` alinha os atributos dos modelos e do banco com a modelagem aprovada. As CHECK constraints de domínio, capacidade, ordem dos horários, duração e consistência do cancelamento estão implementadas. As estratégias de concorrência permanecem propostas; sua descrição não representa comprovação de implementação ou testes.
+
+### Classificação das definições
+
+- **Modelagem aprovada:** atributos, tipos, relacionamentos e comportamentos apresentados pela desenvolvedora como aprovados.
+- **Estratégia proposta:** abordagem técnica que depende de validação antes da implementação.
+- **Pendente:** detalhe que ainda exige definição.
+
+As justificativas, alternativas e trade-offs das decisões relevantes deverão ser registrados em [decisions.md](decisions.md).
+
+## 2. Tecnologias de persistência
+
+A persistência utilizará a stack prevista na arquitetura:
+
+- PostgreSQL como banco de dados relacional.
+- SQLAlchemy para mapeamento objeto-relacional.
+- Alembic para versionamento das alterações do banco.
+
+As alterações no schema deverão ser realizadas por migrations versionadas.
+
+Uma migration já aplicada não deverá ser alterada como forma de atualizar bancos existentes. Correções deverão ser registradas em novas migrations, salvo uma reorganização inicial explicitamente acordada para ambientes descartáveis.
+
+## 3. Diagrama entidade-relacionamento
+
+```mermaid
+erDiagram
+    users ||--o{ reservations : realiza
+    rooms ||--o{ reservations : recebe
+    users o|--o{ reservations : cancela
+
+    users {
+        integer id PK
+        varchar name
+        varchar email UK
+        text password_hash
+        varchar role
+        timestamptz created_at
+    }
+
+    rooms {
+        integer id PK
+        varchar number
+        varchar name
+        integer capacity
+        varchar location
+        boolean is_active
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    reservations {
+        integer id PK
+        integer user_id FK
+        integer room_id FK
+        timestamptz start_at
+        timestamptz end_at
+        varchar status
+        timestamptz cancelled_at
+        integer cancelled_by FK
+        timestamptz created_at
+    }
+```
+
+O diagrama apresenta a modelagem pretendida. Os detalhes de tamanho, obrigatoriedade e valores padrão estão no dicionário de dados.
+
+## 4. Dicionário de dados
+
+### 4.1. users
+
+Armazena os usuários, os hashes das senhas e os papéis de acesso.
+
+| Coluna | Tipo | Permite NULL? | Valor padrão | Restrições e finalidade |
+|---|---|---|---|---|
+| `id` | INTEGER | Não | Identidade automática | Chave primária |
+| `name` | VARCHAR(150) | Não | — | Nome do usuário |
+| `email` | VARCHAR(254) | Não | — | E-mail único, normalizado antes da persistência |
+| `password_hash` | TEXT | Não | — | Hash da senha utilizando Argon2id |
+| `role` | VARCHAR(20) | Não | `'user'` | Valores permitidos: `'user'` e `'admin'` |
+| `created_at` | TIMESTAMPTZ | Não | `now()` | Instante de criação |
+
+#### Comportamentos aprovados
+
+- Senhas nunca serão armazenadas em texto puro.
+- O hash não deverá ser exposto nas respostas da API.
+- O cadastro público não poderá atribuir privilégios administrativos.
+- O e-mail será normalizado antes da persistência.
+- A unicidade será garantida pelo banco, inclusive diante de cadastros simultâneos.
+
+#### Pendências
+
+- Definir a política exata de normalização do e-mail e utilizá-la de forma consistente no cadastro e no login.
+- Definir o provisionamento inicial de administradores.
+
+### 4.2. rooms
+
+Armazena as salas e seus estados administrativos.
+
+| Coluna | Tipo | Permite NULL? | Valor padrão | Restrições e finalidade |
+|---|---|---|---|---|
+| `id` | INTEGER | Não | Identidade automática | Chave primária |
+| `number` | VARCHAR(20) | Sim | — | Identificador opcional da sala |
+| `name` | VARCHAR(150) | Não | — | Nome da sala |
+| `capacity` | INTEGER | Não | — | Deve ser maior que zero |
+| `location` | VARCHAR(255) | Não | — | Localização da sala |
+| `is_active` | BOOLEAN | Não | `TRUE` | Estado administrativo |
+| `created_at` | TIMESTAMPTZ | Não | `now()` | Instante de criação |
+| `updated_at` | TIMESTAMPTZ | Não | `now()` | Instante da última atualização |
+
+#### Comportamentos aprovados
+
+- `number` aceita identificadores alfanuméricos e preserva zeros à esquerda.
+- Não foi aprovada uma restrição de unicidade para `number`.
+- Salas serão desativadas em vez de excluídas.
+- A desativação não cancelará nem excluirá reservas existentes.
+- A aplicação será responsável por atualizar `updated_at`.
+
+O campo `is_active` não representa disponibilidade temporal. Uma sala ativa pode estar ocupada em determinado intervalo; a disponibilidade será calculada a partir das reservas.
+
+### 4.3. reservations
+
+Armazena as reservas e os dados de cancelamento.
+
+| Coluna | Tipo | Permite NULL? | Valor padrão | Restrições e finalidade |
+|---|---|---|---|---|
+| `id` | INTEGER | Não | Identidade automática | Chave primária |
+| `user_id` | INTEGER | Não | — | Chave estrangeira para `users.id`; proprietário da reserva |
+| `room_id` | INTEGER | Não | — | Chave estrangeira para `rooms.id` |
+| `start_at` | TIMESTAMPTZ | Não | — | Instante de início |
+| `end_at` | TIMESTAMPTZ | Não | — | Instante de término |
+| `status` | VARCHAR(20) | Não | `'active'` | Valores permitidos: `'active'` e `'cancelled'` |
+| `cancelled_at` | TIMESTAMPTZ | Sim | — | Instante do cancelamento |
+| `cancelled_by` | INTEGER | Sim | — | Chave estrangeira para `users.id`; responsável pelo cancelamento |
+| `created_at` | TIMESTAMPTZ | Não | `now()` | Instante de criação |
+
+#### Comportamentos aprovados
+
+- Reservas serão canceladas por alteração de status, sem exclusão física.
+- Reservas não canceladas terão `cancelled_at` e `cancelled_by` nulos.
+- Reservas canceladas terão ambos os campos preenchidos.
+- O responsável pelo cancelamento poderá ser o proprietário ou um administrador autorizado.
+- Não será criado um status persistido adicional para reservas encerradas.
+
+Uma reserva com status `active` pode estar no futuro, em andamento ou encerrada. Sua situação temporal será derivada de `start_at` e `end_at`.
+
+## 5. Relacionamentos e integridade referencial
+
+### Usuário proprietário e reservas
+
+- Um usuário pode possuir zero ou várias reservas.
+- Cada reserva pertence obrigatoriamente a um usuário.
+
+### Sala e reservas
+
+- Uma sala pode possuir zero ou várias reservas.
+- Cada reserva pertence obrigatoriamente a uma sala.
+
+### Responsável pelo cancelamento e reservas
+
+- Um usuário pode ser responsável pelo cancelamento de zero ou várias reservas.
+- Uma reserva possui zero ou um responsável pelo cancelamento.
+- Esse responsável é obrigatório quando o status é `cancelled`.
+
+`user_id` e `cancelled_by` referenciam a mesma tabela, mas representam responsabilidades diferentes.
+
+As chaves estrangeiras deverão impedir referências inexistentes. Não serão utilizadas exclusões em cascata que removam reservas ou comprometam seu histórico.
+
+A escolha explícita entre `NO ACTION` e `RESTRICT` deverá ser validada antes da implementação. Não está sendo definida uma funcionalidade de exclusão de usuários.
+
+## 6. Restrições de integridade
+
+As expressões SQL desta seção documentam a definição pretendida; não representam migrations já executadas.
+
+### 6.1. Identificadores
+
+A estratégia implementada para as chaves primárias é:
+
+```sql
+id INTEGER GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY
+```
+
+O uso de identidade automática evita que a aplicação precise calcular o próximo identificador.
+
+### 6.2. Papéis de acesso
+
+```sql
+CHECK (role IN ('user', 'admin'))
+```
+
+Os papéis serão armazenados diretamente em `users`, sem tabelas adicionais de permissões.
+
+O valor padrão `user` não substitui a proteção no cadastro público: a aplicação deverá impedir a atribuição de privilégios administrativos.
+
+### 6.3. Capacidade da sala
+
+```sql
+CHECK (capacity > 0)
+```
+
+### 6.4. Status das reservas
+
+```sql
+CHECK (status IN ('active', 'cancelled'))
+```
+
+### 6.5. Ordem e duração dos horários
+
+As CHECK constraints implementadas são:
+
+```sql
+CHECK (end_at > start_at)
+```
+
+```sql
+CHECK (
+    end_at - start_at >= INTERVAL '30 minutes'
+    AND end_at - start_at <= INTERVAL '4 hours'
+)
+```
+
+A primeira torna explícita a ordem dos horários. A segunda expressa os limites de duração da regra R3.
+
+A aplicação também deverá validar esses valores para retornar mensagens adequadas ao cliente.
+
+### 6.6. Consistência do cancelamento
+
+```sql
+CHECK (
+    (
+        status = 'active'
+        AND cancelled_at IS NULL
+        AND cancelled_by IS NULL
+    )
+    OR
+    (
+        status = 'cancelled'
+        AND cancelled_at IS NOT NULL
+        AND cancelled_by IS NOT NULL
+    )
+)
+```
+
+Essa constraint impede estados incompletos de cancelamento.
+
+Ela não valida quem possui permissão para cancelar nem a antecedência mínima. Essas responsabilidades pertencem à aplicação.
+
+### 6.7. Prevenção de sobreposição
+
+A estratégia proposta para R1 utiliza a extensão `btree_gist` e uma exclusion constraint:
+
+```sql
+EXCLUDE USING gist (
+    room_id WITH =,
+    tstzrange(start_at, end_at, '[)') WITH &&
+)
+WHERE (status = 'active')
+```
+
+A definição impede intervalos sobrepostos para a mesma sala entre reservas não canceladas.
+
+A disponibilidade da extensão, as permissões para sua criação e a integração com Alembic deverão ser validadas.
+
+## 7. Datas e fusos horários
+
+### 7.1. Representação dos instantes
+
+Os campos temporais utilizarão `TIMESTAMPTZ`.
+
+Esse tipo representa um instante temporal; ele não preserva o nome do fuso originalmente informado.
+
+A aplicação deverá trabalhar com objetos de data e hora que possuam informação de fuso. A política de entrada e saída da API deverá ser definida no contrato dos endpoints.
+
+### 7.2. Fuso das regras de negócio
+
+O fuso aprovado é o de Teresina/Piauí, representado pelo identificador IANA `America/Fortaleza`, para interpretar:
+
+- O horário de funcionamento entre 07:00 e 20:00.
+- A exigência de início e término no mesmo dia.
+- A data utilizada na consulta de disponibilidade.
+
+Essa escolha foi aprovada pela desenvolvedora. `America/Teresina` não existe na base IANA; a zona `America/Fortaleza` abrange o Piauí, conforme a [tabela oficial da tzdb](https://github.com/eggert/tz/blob/main/zone1970.tab). As conexões da aplicação e do Alembic e o serviço PostgreSQL do Compose utilizam essa zona. As futuras validações de horário deverão utilizar `settings.business_timezone`.
+
+### 7.3. Intervalos temporais
+
+A estratégia proposta utiliza intervalos com início inclusivo e fim exclusivo: `[)`.
+
+Exemplo:
+
+- Reserva A: 09:00 até 10:00.
+- Reserva B: 10:00 até 11:00.
+
+Essas reservas não se sobrepõem.
+
+### 7.4. Atualização de timestamps
+
+- `created_at` terá valor inicial definido pelo banco.
+- `rooms.updated_at` será atualizado pela aplicação.
+- Os horários utilizados nas validações deverão seguir uma referência consistente, a ser definida antes da implementação transacional.
+
+## 8. Estratégia inicial de indexação
+
+A indexação deverá ser orientada pelas consultas previstas e validada conforme o uso real.
+
+| Estrutura | Finalidade | Situação |
+|---|---|---|
+| Índices das chaves primárias | Busca e identificação dos registros | Criados pelas PKs |
+| Índice único de `users.email` | Garantir unicidade e apoiar o login | Criado pela constraint UNIQUE |
+| Índice GiST da exclusion constraint | Garantir R1 e apoiar operações com intervalos | Proposto |
+| Índice parcial em `reservations(user_id, start_at)` para `status = 'active'` | Apoiar a contagem de reservas futuras não canceladas | Proposto |
+| Índice em `reservations(user_id, start_at)` | Apoiar a listagem das reservas do usuário | Avaliar necessidade junto ao índice parcial |
+| Índice B-tree por sala e início | Apoiar listagens e filtros por sala e período | Avaliar necessidade considerando o GiST |
+
+Não deverão ser criados índices duplicando aqueles já produzidos por PKs, UNIQUEs ou exclusion constraints.
+
+Não está previsto inicialmente um índice para `cancelled_by`, pois não há consulta obrigatória por responsável pelo cancelamento.
+
+A composição final dos índices dependerá das consultas implementadas e da análise dos planos de execução.
+
+## 9. Mapeamento das regras de negócio
+
+| Regra | Responsabilidade da aplicação | Garantia ou estratégia no banco |
+|---|---|---|
+| R1 — Não sobrepor reservas ativas na mesma sala | Validar a solicitação e tratar o conflito retornado pelo banco | Exclusion constraint proposta |
+| R2 — Não reservar no passado | Comparar o início com a referência temporal da operação | Sem CHECK dependente da passagem do tempo |
+| R3 — Duração entre 30 minutos e 4 horas | Validação HTTP ainda pendente | CHECKs de ordem e duração implementadas; limites testados no PostgreSQL |
+| R4 — Mesmo dia, entre 07:00 e 20:00 | Converter para o fuso de negócio e validar os limites | Sem constraint adicional definida nesta etapa |
+| R5 — No máximo três reservas ativas futuras | Contar reservas com status `active` e início futuro | Bloqueio transacional do usuário proposto |
+| R6 — Cancelamento com antecedência mínima de uma hora | Validar autorização e revalidar a antecedência | Bloqueio da reserva proposto |
+| R7 — Não reservar salas inativas | Verificar o estado administrativo da sala | Bloqueio transacional da sala proposto |
+
+Constraints complementam as validações da aplicação. Nenhuma regra deverá ser considerada atendida apenas por estar descrita neste documento.
+
+## 10. Estratégia de concorrência
+
+As estratégias desta seção são propostas e ainda dependem de implementação e testes com PostgreSQL.
+
+### 10.1. Sobreposição de reservas — R1
+
+A consulta prévia de disponibilidade poderá melhorar a resposta ao usuário, mas não será a garantia definitiva.
+
+Duas requisições podem consultar o mesmo intervalo antes que qualquer uma finalize a inserção. A exclusion constraint deverá impedir que ambas sejam confirmadas quando houver conflito.
+
+A aplicação deverá tratar a violação da constraint e encerrar corretamente a transação.
+
+### 10.2. Limite de reservas por usuário — R5
+
+A criação de uma reserva deverá:
+
+1. Adquirir o bloqueio transacional do registro do usuário.
+2. Consultar suas reservas não canceladas com início futuro.
+3. Validar o limite de três.
+4. Inserir a reserva dentro da mesma transação.
+5. Liberar o bloqueio ao concluir ou reverter a transação.
+
+O bloqueio deverá ocorrer antes da contagem. Todas as operações que possam aumentar essa contagem deverão respeitar o mesmo protocolo.
+
+A estratégia depende também da definição do isolamento transacional e da visibilidade das leituras após a aquisição do bloqueio.
+
+### 10.3. Desativação de salas — R7
+
+A criação de reservas e a desativação de salas deverão utilizar um protocolo compatível de bloqueio do registro da sala.
+
+A criação deverá verificar `is_active` após adquirir o bloqueio e mantê-lo até a conclusão da transação.
+
+O objetivo é impedir que uma reserva seja criada com base em uma leitura desatualizada do estado da sala.
+
+Reservas confirmadas antes da desativação permanecerão válidas.
+
+### 10.4. Cancelamento — R6
+
+O cancelamento deverá:
+
+1. Adquirir o bloqueio da reserva.
+2. Revalidar seu status e a autorização do solicitante.
+3. Revalidar a antecedência mínima de uma hora com uma referência temporal atualizada.
+4. Atualizar conjuntamente `status`, `cancelled_at` e `cancelled_by`.
+5. Concluir a transação.
+
+O comportamento de uma nova tentativa de cancelamento de uma reserva já cancelada deverá ser definido no contrato do endpoint.
+
+### 10.5. Ordem dos bloqueios
+
+A ordem de aquisição dos bloqueios de usuário, sala e reserva deverá ser definida antes da implementação.
+
+Todas as operações que adquirirem múltiplos bloqueios deverão seguir uma ordem consistente para reduzir o risco de deadlock.
+
+Também deverão ser definidos:
+
+- Nível de isolamento transacional.
+- Limites das transações.
+- Tratamento de conflitos, timeouts e deadlocks.
+- Necessidade de repetição de operações após falhas transitórias.
+
+## 11. Segurança e preservação do histórico
+
+- Credenciais de infraestrutura deverão ser fornecidas por variáveis de ambiente.
+- Valores de exemplo não deverão ser tratados como credenciais de produção.
+- Senhas serão armazenadas exclusivamente como hashes Argon2id.
+- Hashes não deverão ser incluídos nos schemas de resposta.
+- O backend deverá validar autenticação e autorização.
+- O cadastro público não poderá criar administradores.
+- Salas serão desativadas e reservas serão canceladas, preservando o histórico.
+- Não serão utilizadas exclusões em cascata que removam reservas.
+
+A modelagem não substitui as verificações de segurança da aplicação.
+
+## 12. Evolução e estado da implementação
+
+Em 06/12/2026, as divergências de atributos foram corrigidas na revisão `0002`: tamanhos de campos, hash como TEXT, número opcional e sem unicidade, papéis e status como VARCHAR com CHECK, IDs como identidade, nome `cancelled_by` e timestamps obrigatórios com fuso e expressão SQL `now()`.
+
+A migration `0001` foi preservada conforme a versão já commitada. Os atributos adicionados durante sua edição local foram transferidos para `0002`, que aceita tanto o schema original quanto essa variante. A atualização preserva os registros e ajusta as sequências dos IDs. Dados incompatíveis com os novos limites e constraints causam falha transacional; não são truncados ou corrigidos silenciosamente. Timestamps nulos preexistentes também precisam ser corrigidos antes da atualização.
+
+A revisão `0002` foi aplicada no banco local, que estava sem registros. `alembic check` não detectou diferenças entre banco e modelos. A suíte de integração verificou migrations em schemas isolados, reversão, preservação de registros da variante local, defaults, fuso, atualização de salas, limites de duração e consistência do cancelamento.
+
+A reversão de `0002` restaura a estrutura original de `0001`, removendo `number`, `updated_at` e `cancelled_by`. Não deve ser executada para corrigir um banco com informações nesses campos sem avaliar a perda de dados. Campos que excedam os tamanhos antigos impedem a reversão em vez de serem truncados.
+
+Continuam pendentes a exclusion constraint de R1, os bloqueios transacionais de R5, R6 e R7 e os serviços de autenticação, salas e reservas. A existência de `password_hash` não significa que Argon2id já esteja implementado.
+
+## 13. Pendências de validação
+
+- [x] Alinhar models, migrations e banco com os atributos aprovados.
+- [ ] Definir a normalização de e-mail.
+- [ ] Definir o provisionamento inicial de administradores.
+- [x] Aprovar Teresina/Piauí como localidade de negócio e configurar `America/Fortaleza` como identificador IANA.
+- [ ] Definir o contrato temporal da API.
+- [ ] Validar a criação da extensão `btree_gist`.
+- [ ] Definir nomes das constraints e ações referenciais.
+- [ ] Definir isolamento, ordem dos bloqueios e tratamento de falhas transacionais.
+- [ ] Validar os índices com as consultas implementadas.
+- [x] Testar migrations em schemas PostgreSQL isolados e verificar sua reversão.
+- [x] Verificar a consistência entre o schema e o metadata do SQLAlchemy.
+- [ ] Implementar testes automatizados para R1 a R7.
+- [ ] Testar concorrência na criação de reservas, no limite por usuário e na desativação de salas.
+- [ ] Testar cancelamentos concorrentes e casos nos limites de horário.
+
+A aprovação da modelagem não representa aprovação automática de detalhes técnicos ainda pendentes.
+
+## 14. Referências internas
+
+- [Requisitos do sistema](requirements.md)
+- [Arquitetura de software](architecture.md)
+- [Decisões técnicas](decisions.md)
+- [Backlog de desenvolvimento](tasks.md)
+- [Registro de utilização de IA](ai-usage.md)

@@ -21,7 +21,7 @@ A utilização dessas ferramentas tem como objetivo auxiliar na produtividade, o
 | Ferramenta | Finalidade |
 |---|---|
 | ChatGPT | Planejamento, estudo de conceitos, análise de requisitos e elaboração inicial da documentação. |
-| Codex | Ferramenta prevista para auxílio na implementação, revisão e testes. |
+| Codex | Revisão do repositório, documentação, correções de configuração e persistência e testes de integração. |
 | Claude Code | Ferramenta prevista para análise técnica, auxílio na implementação e documentação. |
 
 A inclusão de uma ferramenta nesta seção não significa que ela já tenha sido utilizada na implementação do código.
@@ -62,6 +62,24 @@ A inclusão de uma ferramenta nesta seção não significa que ela já tenha sid
 **Validação:** Comandos `alembic history` e `alembic heads` executados com sucesso a partir de `backend/` e da raiz (com `-c backend/alembic.ini`). Saída vazia, esperada por ainda não existirem migrations. Nenhum teste automatizado foi executado.
 
 **Observações:** Sem conexão ao banco, geração ou aplicação de migrations. A URL de banco permanece como exemplo e `target_metadata` ainda não está configurado. Nenhum commit ou push foi realizado.
+
+### 06/12/2026 — Modelagem, correções do schema e fuso de Teresina
+
+**Ferramentas:** ChatGPT e Codex.
+
+**Categoria:** Planejamento / Implementação / Revisão / Testes / Documentação.
+
+**Objetivo:** Documentar a modelagem aprovada, corrigir divergências da persistência e configurar a localidade de Teresina/Piauí.
+
+**Contribuição do ChatGPT:** Conforme relato da desenvolvedora, apoio à discussão da modelagem de `users`, `rooms` e `reservations`, revisão de atributos, relacionamentos, constraints, alternativas e propostas de concorrência. Essa atribuição não significa implementação ou testes. O conteúdo inicial de `database.md` foi elaborado nesta conversa com Codex e inserido no arquivo pela desenvolvedora.
+
+**Contribuição do Codex:** Revisão do código e do banco, correção de modelos, defaults e timestamps, configuração por ambiente e criação da migration `0002`, transferindo para ela as adições que estavam na edição local de `0001`. A versão commitada de `0001` foi preservada. Configuração do fuso de Teresina com `America/Fortaleza`, elaboração de testes PostgreSQL e atualização dos documentos. A sugestão anterior `America/Teresina` foi corrigida após Python e PostgreSQL rejeitarem esse identificador e consulta à tzdb confirmar a zona que abrange o Piauí.
+
+**Arquivos afetados:** Modelos de usuários, salas e reservas; `backend/app/core/config.py`; `backend/app/db/session.py`; configuração Alembic e migrations; `backend/tests/test_database.py`; `backend/pytest.ini`; `.env.example`; `docker-compose.yml`; README e documentos de arquitetura, modelagem, decisões, tarefas e utilização de IA. Foi criado `.env` local a partir do exemplo, ignorado pelo Git; nenhuma credencial real foi adicionada ao código.
+
+**Validação:** 14 testes passaram no PostgreSQL, em schemas temporários isolados: criação/reversão das migrations, compatibilidade com a variante local de `0001`, preservação de registros e sequência de IDs, correspondência com o metadata, defaults, fuso, atualização de salas, limites de duração e cancelamentos inconsistentes. A revisão `0002` foi aplicada no banco local, previamente confirmado sem registros. `alembic check` não detectou novas operações; a sessão confirmou `America/Fortaleza`.
+
+**Limitações:** Não foram implementados autenticação, hash Argon2id, endpoints de negócio, exclusion constraint ou bloqueios transacionais. Os testes não representam cobertura completa de R1 a R7. Não foram realizados commits ou pushes.
 
 ## 5. Modelo de registro
 
