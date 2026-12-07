@@ -63,6 +63,7 @@ Prioridade: P0
 - [x] Implementar o schema de entrada do login (`UserLogin`), com verificações diretas de validação.
 - [ ] Criar testes automatizados permanentes para o schema de login.
 - [x] Implementar e testar a verificação de credenciais no serviço de autenticação.
+- [x] Implementar e documentar `POST /auth/login` com respostas 200, 401 e 422 e testes HTTP.
 - [ ] Implementar autenticação.
 - [x] Configurar chave secreta, algoritmo HS256 e expiração do JWT, com testes de configuração.
 - [x] Implementar e testar a geração do JWT com `sub`, `iat` e `exp`.
@@ -81,6 +82,8 @@ Validação da configuração JWT: nove testes verificam defaults, ocultação d
 Validação da geração JWT: quatro novos testes verificam os campos emitidos, prazo configurado de expiração, assinatura com a chave correta, uso de HS256 e rejeição pela biblioteca de um token expirado. A suíte completa totalizou 59 testes aprovados, incluindo PostgreSQL. `create_access_token` está implementada, mas ainda não há endpoint de login ou função da aplicação para validar tokens recebidos.
 
 Validação de tokens recebidos: `decode_access_token` exige `sub`, `iat` e `exp`, verifica assinatura e algoritmo configurados, rejeita tokens expirados ou emitidos no futuro e converte o identificador textual em inteiro. Quinze novos casos cobrem sucesso, campos ausentes, identificadores inválidos e falhas de assinatura, algoritmo, tempo e formato. A suíte completa totalizou 74 testes aprovados, incluindo PostgreSQL. A função não consulta usuários no banco; sua integração com a identificação do usuário autenticado e com rotas protegidas permanece pendente.
+
+Validação do login HTTP: sete novos casos verificam a emissão de um JWT válido para o usuário cadastrado, normalização do e-mail, preservação da senha, respostas 401 para senha incorreta e e-mail inexistente e respostas 422 para dados inválidos. A resposta contém apenas `access_token` e `token_type` e orienta o cliente a não armazená-la em cache. A suíte completa totalizou 81 testes aprovados, incluindo PostgreSQL. A identificação do usuário por Bearer token e a proteção de rotas ainda estão pendentes; por isso a autenticação como um todo permanece aberta.
 
 ### Fase 04 — Gerenciamento de salas
 

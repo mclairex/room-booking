@@ -1,9 +1,16 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
+from app.core.security import create_access_token
 from app.db.session import get_db
+from app.schemas.auth import TokenResponse, UserLogin
 from app.schemas.user import UserCreate, UserResponse
-from app.services.auth import EmailAlreadyRegisteredError, register_user
+from app.services.auth import (
+    EmailAlreadyRegisteredError,
+    InvalidCredentialsError,
+    authenticate_user,
+    register_user,
+)
 
 
 router = APIRouter(prefix="/auth", tags=["Autenticação"])
@@ -49,3 +56,44 @@ def register(
             status_code=status.HTTP_409_CONFLICT,
             detail=str(error),
         ) from None
+
+
+@router.post(
+    "/login",
+    summary="Autenticar usuário",
+    description=(
+        "Recebe e-mail e senha em JSON e retorna um JWT de acesso. "
+        "Use o token no cabeçalho Authorization: Bearer <token>. "
+        "E-mail inexistente e senha incorreta retornam a mesma mensagem."
+    ),
+    response_model=TokenResponse,
+    status_code=status.HTTP_200_OK,
+    responses={
+        200: {"description": "Credenciais válidas; token de acesso emitido."},
+        401: {
+            "description": "E-mail ou senha inválidos.",
+            "content": {
+                "application/json": {
+                    "example": {"detail": "E-mail ou senha inválidos."},
+                },
+            },
+        },
+    },
+)
+def login(
+    data: UserLogin,
+    response: Response,
+    db: Session = Depends(get_db),
+) -> TokenResponse:
+    try:
+        user = authenticate_user(db, data)
+    except InvalidCredentialsError as error:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=str(error),
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from None
+
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
+    return TokenResponse(access_token=create_access_token(user.id))

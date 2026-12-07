@@ -26,7 +26,7 @@ O projeto utiliza uma estrutura Monorepo, mantendo backend, frontend e documenta
 
 ## Status
 
-Projeto em desenvolvimento. A aplicação inicial, os modelos e as migrations do schema principal estão disponíveis. O cadastro com Argon2id, a verificação de credenciais e as funções de geração e validação de JWT estão implementados. Login HTTP, integração dos tokens com rotas protegidas, autorização e serviços de reserva permanecem pendentes.
+Projeto em desenvolvimento. A aplicação inicial, os modelos e as migrations do schema principal estão disponíveis. O cadastro com Argon2id, o login HTTP e as funções de geração e validação de JWT estão implementados. Integração dos tokens com rotas protegidas, autorização e serviços de reserva permanecem pendentes.
 
 ## Execução local — Windows / PowerShell
 
@@ -47,7 +47,7 @@ Antes de iniciar a aplicação, configure `JWT_SECRET_KEY` no `.env` da raiz com
 .\backend\.venv\Scripts\python.exe -c "from pathlib import Path; from secrets import token_urlsafe; from dotenv import dotenv_values, set_key; p = Path('.env'); assert p.is_file(), 'Crie o .env primeiro'; assert not dotenv_values(p).get('JWT_SECRET_KEY'), 'Preserve a chave existente'; set_key(str(p), 'JWT_SECRET_KEY', token_urlsafe(32))"
 ```
 
-Não versione nem compartilhe a chave real. `JWT_ALGORITHM` aceita somente `HS256`. `ACCESS_TOKEN_EXPIRE_MINUTES` deve ser positivo e tem valor inicial de 30 minutos. A função de geração de JWT está implementada, mas ainda não é acessível por um endpoint de login.
+Não versione nem compartilhe a chave real. `JWT_ALGORITHM` aceita somente `HS256`. `ACCESS_TOKEN_EXPIRE_MINUTES` deve ser positivo e tem valor inicial de 30 minutos. `POST /auth/login` recebe e-mail e senha em JSON e retorna `access_token` e `token_type` (`bearer`). Credenciais inválidas retornam 401; entradas inválidas retornam 422. O cadastro está em `POST /auth/register`; ambos os endpoints estão documentados em `/docs`. O uso do token em rotas protegidas ainda está pendente.
 
 Após o PostgreSQL estar saudável:
 

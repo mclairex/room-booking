@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
@@ -13,3 +15,8 @@ class UserLogin(BaseModel):
         if isinstance(value, str):
             return value.strip().lower()
         return value
+
+
+class TokenResponse(BaseModel):
+    access_token: str = Field(repr=False)
+    token_type: Literal["bearer"] = "bearer"
