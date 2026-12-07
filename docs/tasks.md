@@ -56,14 +56,23 @@ Prioridade: P0
 
 - [x] Implementar a entidade de usuários.
 - [x] Criar a migration de usuários.
-- [ ] Implementar o cadastro de usuários.
-- [ ] Implementar hash de senhas.
+- [x] Implementar o cadastro de usuários.
+- [x] Implementar hash de senhas com Argon2id.
+- [x] Documentar o endpoint de cadastro no OpenAPI/Swagger, incluindo respostas 201, 409 e 422.
+- [x] Implementar e executar testes de schemas de cadastro, hash, serviço e endpoint de cadastro.
+- [x] Implementar o schema de entrada do login (`UserLogin`), com verificações diretas de validação.
+- [ ] Criar testes automatizados permanentes para o schema de login.
+- [x] Implementar e testar a verificação de credenciais no serviço de autenticação.
 - [ ] Implementar autenticação.
 - [ ] Implementar geração e validação de JWT.
 - [ ] Implementar controle de papéis.
 - [ ] Definir o provisionamento de administradores.
 - [ ] Impedir elevação indevida de privilégios.
 - [ ] Implementar testes de autenticação e autorização.
+
+Validação do cadastro: 29 testes passaram na execução conjunta de `test_auth_api.py`, `test_auth_service.py`, `test_security.py` e `test_user_schemas.py`. O schema de login foi verificado diretamente quanto à normalização do e-mail, preservação da senha, omissão da senha em `repr` e rejeição de entradas inválidas; essas verificações ainda não estão em um arquivo de testes. Login HTTP, JWT e autorização permanecem pendentes. O cadastro público rejeita o campo `role` e o serviço atribui `user`; a validação de permissões nas rotas ainda não foi implementada.
+
+Validação incremental das credenciais: após adicionar `authenticate_user`, a execução dos mesmos quatro arquivos totalizou 32 testes aprovados. Os três novos casos verificam credenciais válidas, senha incorreta (incluindo a importância dos espaços) e e-mail inexistente. O sucesso também verifica a normalização do e-mail pelo schema. Falhas retornam a mesma exceção e mensagem; um hash fictício é verificado quando o usuário não existe para reduzir diferenças de tempo entre as tentativas, sem garantia de tempo constante. O serviço ainda não emite tokens nem está exposto em um endpoint de login.
 
 ### Fase 04 — Gerenciamento de salas
 
