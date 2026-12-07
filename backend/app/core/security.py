@@ -8,6 +8,10 @@ from app.core.config import settings
 
 password_hasher = PasswordHash((Argon2Hasher(),))
 
+
+class InvalidAccessTokenError(Exception):
+    pass
+
 def hash_password(password: str) -> str:
     return password_hasher.hash(password)
 
@@ -29,3 +33,21 @@ def create_access_token(user_id: int) -> str:
         settings.jwt_secret_key.get_secret_value(),
         algorithm=settings.jwt_algorithm,
     )
+
+
+def decode_access_token(token: str) -> int:
+    try:
+        payload = jwt.decode(
+            token,
+            settings.jwt_secret_key.get_secret_value(),
+            algorithms=[settings.jwt_algorithm],
+            options={"require": ["sub", "iat", "exp"]},
+        )
+        subject = payload["sub"]
+        user_id = int(subject)
+        if str(user_id) != subject:
+            raise ValueError("Invalid subject format")
+    except (jwt.InvalidTokenError, ValueError, TypeError):
+        raise InvalidAccessTokenError("Token inválido ou expirado.") from None
+
+    return user_id

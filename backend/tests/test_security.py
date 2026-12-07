@@ -6,7 +6,13 @@ import pytest
 
 from app.core import security
 from app.core.config import Settings
-from app.core.security import create_access_token, hash_password, verify_password
+from app.core.security import (
+    InvalidAccessTokenError,
+    create_access_token,
+    decode_access_token,
+    hash_password,
+    verify_password,
+)
 
 def test_hash_password_uses_argon2id():
     password = "Example123!"
@@ -111,3 +117,70 @@ def test_created_token_is_rejected_after_expiration(token_settings):
             token_settings.jwt_secret_key.get_secret_value(),
             algorithms=["HS256"],
         )
+
+
+@pytest.fixture
+def valid_token_payload():
+    now = datetime.now(UTC)
+    return {"sub": "42", "iat": now, "exp": now + timedelta(minutes=15)}
+
+
+def test_decode_access_token_returns_user_id(token_settings):
+    token = create_access_token(user_id=42)
+
+    assert decode_access_token(token) == 42
+
+
+@pytest.mark.parametrize("claim", ["sub", "iat", "exp"])
+def test_decode_access_token_requires_claims(token_settings, valid_token_payload, claim):
+    del valid_token_payload[claim]
+    token = jwt.encode(
+        valid_token_payload,
+        token_settings.jwt_secret_key.get_secret_value(),
+        algorithm="HS256",
+    )
+
+    with pytest.raises(InvalidAccessTokenError):
+        decode_access_token(token)
+
+
+@pytest.mark.parametrize("subject", [None, 42, "joao@example.com", "1.5", "", "042"])
+def test_decode_access_token_rejects_invalid_subject(
+    token_settings, valid_token_payload, subject
+):
+    valid_token_payload["sub"] = subject
+    token = jwt.encode(
+        valid_token_payload,
+        token_settings.jwt_secret_key.get_secret_value(),
+        algorithm="HS256",
+    )
+
+    with pytest.raises(InvalidAccessTokenError):
+        decode_access_token(token)
+
+
+@pytest.mark.parametrize("failure", ["signature", "algorithm", "expired", "future", "malformed"])
+def test_decode_access_token_rejects_invalid_tokens(
+    token_settings, valid_token_payload, failure
+):
+    key = token_settings.jwt_secret_key.get_secret_value()
+    algorithm = "HS256"
+    if failure == "signature":
+        key = "different-test-key-at-least-32-characters"
+    elif failure == "algorithm":
+        algorithm = "HS512"
+        key = "different-test-key-with-at-least-64-characters-for-hs512-signatures"
+    elif failure == "expired":
+        valid_token_payload["iat"] = datetime.now(UTC) - timedelta(minutes=30)
+        valid_token_payload["exp"] = datetime.now(UTC) - timedelta(minutes=15)
+    elif failure == "future":
+        valid_token_payload["iat"] = datetime.now(UTC) + timedelta(minutes=5)
+
+    token = jwt.encode(valid_token_payload, key, algorithm=algorithm)
+    if failure == "malformed":
+        token = "not-a-jwt"
+
+    with pytest.raises(InvalidAccessTokenError) as error:
+        decode_access_token(token)
+
+    assert str(error.value) == "Token inválido ou expirado."

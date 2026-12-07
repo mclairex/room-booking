@@ -267,7 +267,7 @@ O fluxo exige manter as branches sincronizadas e validar as alterações antes d
 
 ## ADR-010 — Configuração inicial do JWT
 
-**Status:** Configuração e função de geração implementadas; login HTTP e validação de tokens recebidos pendentes.
+**Status:** Configuração, geração e validação implementadas; login HTTP e integração com rotas protegidas pendentes.
 
 ### Contexto
 
@@ -289,7 +289,9 @@ Uma única API pode assinar e verificar tokens com uma chave compartilhada, sem 
 
 ### Trade-offs
 
-Quem conhece a chave HS256 pode emitir tokens; sua troca invalida os tokens assinados com a chave anterior quando o verificador deixa de aceitá-la. Trinta minutos é um valor inicial técnico, ajustável por ambiente, não um requisito da GreenWave. O limite de caracteres não comprova aleatoriedade; a geração deve usar uma fonte criptograficamente segura. `SecretStr` reduz exposição acidental, mas não substitui o cuidado com logs e acesso explícito ao segredo. `create_access_token` gera tokens com o ID do usuário como `sub` textual e instantes `iat` e `exp` em UTC, sem credenciais ou papéis no payload. Não há login HTTP, validação de tokens recebidos ou refresh tokens implementados nesta etapa.
+Quem conhece a chave HS256 pode emitir tokens; sua troca invalida os tokens assinados com a chave anterior quando o verificador deixa de aceitá-la. Trinta minutos é um valor inicial técnico, ajustável por ambiente, não um requisito da GreenWave. O limite de caracteres não comprova aleatoriedade; a geração deve usar uma fonte criptograficamente segura. `SecretStr` reduz exposição acidental, mas não substitui o cuidado com logs e acesso explícito ao segredo. `create_access_token` gera tokens com o ID do usuário como `sub` textual e instantes `iat` e `exp` em UTC, sem credenciais ou papéis no payload.
+
+`decode_access_token` verifica assinatura com uma lista explícita contendo apenas HS256, exige `sub`, `iat` e `exp` e converte o identificador em inteiro. Falhas de formato, assinatura ou validade temporal geram `InvalidAccessTokenError`, sem expor detalhes internos. A validação do token não confirma a existência do usuário no banco. Não há login HTTP, integração com rotas protegidas ou refresh tokens implementados nesta etapa.
 
 ## Decisões pendentes
 
