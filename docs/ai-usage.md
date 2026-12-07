@@ -97,6 +97,22 @@ A inclusão de uma ferramenta nesta seção não significa que ela já tenha sid
 
 **Observações:** Nenhuma branch foi criada ou alterada; nenhum merge, commit ou push foi executado.
 
+### 06/12/2026 — Compartilhamento da fixture de banco nos testes
+
+**Ferramenta:** Codex.
+
+**Categoria:** Revisão / Testes / Documentação.
+
+**Objetivo:** Disponibilizar a fixture `database` para os testes PostgreSQL sem duplicar sua definição.
+
+**Contribuição:** Após autorização da desenvolvedora, remoção da fixture local e dos imports sem uso em `test_database.py`. O arquivo `conftest.py`, já escrito pela desenvolvedora seguindo a orientação anterior, foi preservado e passou a fornecer a fixture automaticamente.
+
+**Arquivos afetados:** `backend/tests/test_database.py` e `docs/ai-usage.md`. O arquivo existente `backend/tests/conftest.py` foi revisado, sem alterações.
+
+**Validação:** Os 14 testes de `test_database.py` passaram com PostgreSQL, usando a fixture compartilhada e schemas temporários isolados.
+
+**Observações:** Sem alterações no serviço de cadastro, commits ou pushes. Os testes específicos do serviço ainda não foram criados.
+
 ## 5. Modelo de registro
 
 ### DD/MM/AAAA — Título da atividade
