@@ -1,45 +1,18 @@
 """PostgreSQL integration checks; each test owns a temporary, isolated schema."""
 
-import os
 from datetime import datetime, timedelta
 from pathlib import Path
-from uuid import uuid4
 
 import pytest
 import sqlalchemy as sa
 from alembic import command
 from alembic.autogenerate import compare_metadata
-from alembic.config import Config
 from alembic.migration import MigrationContext
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.models import Base, Reservation, Room, User
-
-
-@pytest.fixture
-def database():
-    url = os.environ.get("TEST_DATABASE_URL")
-    if not url:
-        pytest.skip("Set TEST_DATABASE_URL to run PostgreSQL integration tests")
-    engine = sa.create_engine(url, connect_args={"options": "-c timezone=America/Fortaleza"})
-    schema = "test_sala_livre_" + uuid4().hex
-    with engine.begin() as connection:
-        connection.execute(sa.text(f'CREATE SCHEMA "{schema}"'))
-    try:
-        with engine.connect() as connection:
-            connection.execute(sa.text(f'SET search_path TO "{schema}"'))
-            connection.commit()
-            config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
-            config.attributes["connection"] = connection
-            yield connection, config
-            connection.rollback()
-    finally:
-        # Only this fixture's randomly named schema is removed.
-        with engine.begin() as connection:
-            connection.execute(sa.text(f'DROP SCHEMA "{schema}" CASCADE'))
-        engine.dispose()
 
 
 def test_migration_round_trip_and_schema(database):
