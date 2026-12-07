@@ -233,6 +233,38 @@ Aplicar as regras de dia e horário na localidade solicitada, preservar instante
 
 TIMESTAMPTZ não armazena o nome da zona original. A atualização de `updated_at` pelo ORM não cobre SQL executado diretamente. As futuras validações HTTP de R2, R4 e R6 deverão usar a zona configurada; configurar o fuso não implementa essas regras. Um `.env` válido é necessário para carregar configurações do banco. Alterar credenciais no Compose não modifica usuários de volumes PostgreSQL já existentes.
 
+## ADR-009 — Fluxo simplificado de branches main e dev
+
+**Status:** Aceita.
+
+### Contexto
+
+O Sala Livre é desenvolvido individualmente e possui prazo reduzido. A desenvolvedora definiu um fluxo que preserve versões estáveis e permita desenvolver novas funcionalidades com organização proporcional ao projeto.
+
+### Decisão
+
+Utilizar duas branches de longa duração:
+
+- `main`: mantém as versões estáveis do projeto.
+- `dev`: concentra o desenvolvimento de novas funcionalidades e os ajustes em andamento.
+
+Após a implementação e validação de cada módulo, integrar as alterações de `dev` à `main`. Antes da integração, executar os testes relevantes e revisar as alterações e a documentação correspondente.
+
+### Justificativa
+
+- Manter uma referência estável enquanto o desenvolvimento continua.
+- Organizar a integração por módulos implementados e validados.
+- Adotar um fluxo simples para o desenvolvimento individual e o prazo disponível.
+
+### Alternativas consideradas
+
+- Desenvolver diretamente em `main`: reduz etapas, mas mistura alterações em andamento com a referência estável.
+- Utilizar Git Flow completo ou branches por funcionalidade: oferece maior isolamento, mas acrescenta gerenciamento que não foi considerado necessário para o contexto atual.
+
+### Trade-offs
+
+O fluxo exige manter as branches sincronizadas e validar as alterações antes de cada integração. Como as funcionalidades compartilham `dev`, trabalhos incompletos podem dificultar a integração de um módulo isolado. As branches organizam o trabalho, mas não substituem testes, revisão ou cópias remotas do repositório.
+
 ## Decisões pendentes
 
 - Estratégia definitiva de controle de concorrência.
