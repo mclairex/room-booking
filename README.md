@@ -26,7 +26,7 @@ O projeto utiliza uma estrutura Monorepo, mantendo backend, frontend e documenta
 
 ## Status
 
-Projeto em desenvolvimento. Cadastro, login JWT, identificação de usuários, autorização administrativa e provisionamento de administradores estão implementados. O gerenciamento de salas oferece cadastro, listagem, edição e desativação. Reservas oferecem criação (`POST /reservations`), listagem paginada com filtros administrativos (`GET /reservations`) e cancelamento (`PATCH /reservations/{reservation_id}/cancel`). As regras R1 a R7 possuem implementação e testes, incluindo concorrência PostgreSQL. Disponibilidade e a revisão final de qualidade/execução permanecem pendentes.
+Projeto em desenvolvimento. Cadastro, login JWT, identificação de usuários, autorização administrativa e provisionamento de administradores estão implementados. O gerenciamento de salas oferece cadastro, listagem, edição, desativação e consulta de disponibilidade por data. Reservas oferecem criação (`POST /reservations`), listagem paginada com filtros administrativos (`GET /reservations`) e cancelamento (`PATCH /reservations/{reservation_id}/cancel`). As regras R1 a R7 possuem implementação e testes, incluindo concorrência PostgreSQL. As funcionalidades obrigatórias estão implementadas; a revisão final de qualidade, documentação e execução do ambiente permanece pendente.
 
 ## Execução local — Windows / PowerShell
 
@@ -139,6 +139,14 @@ A resposta 200 contém os dados da reserva, `status: "cancelled"`, `cancelled_at
 
 Credenciais inválidas retornam 401; falta de permissão, 403; reserva inexistente, 404; antecedência insuficiente ou alteração inesperada da sala durante a operação, 409; ID inválido, 422; falha temporária da transação, 503. Os bloqueios seguem a ordem solicitante → sala → reserva, com releitura do papel e do registro e gravação conjunta do status e da auditoria. Não há nova migration para esta operação; os campos já existem no schema. Detalhes na ADR-018 de [docs/decisions.md](docs/decisions.md).
 
+## Disponibilidade de salas
+
+Execute `GET /rooms/{room_id}/availability?date=2030-01-02` com token Bearer de usuário ou administrador. A data usa `AAAA-MM-DD` e representa o dia no fuso `America/Fortaleza`. A resposta 200 contém `room_id`, `date`, `timezone`, `is_active` e `free_intervals`, com início/término em UTC. Por exemplo, um dia sem reservas possui um intervalo das 07h às 20h locais, equivalente a `10:00:00Z` até `23:00:00Z` nessa data.
+
+Apenas reservas ativas da sala bloqueiam os horários; canceladas são ignoradas. Salas inativas retornam `is_active: false` e lista vazia; salas ativas totalmente ocupadas retornam `is_active: true` e lista vazia. O resultado não expõe responsáveis nem dados das reservas. Credenciais inválidas retornam 401, sala inexistente retorna 404 e ID/data/parâmetros inválidos retornam 422. Datas inválidas recebem orientação em português com exemplo de preenchimento.
+
+A consulta mostra o dia inteiro, inclusive para datas passadas, e preserva todas as lacunas, mesmo menores que 30 minutos ou maiores que 4 horas. Os limites de uma reserva são verificados no cadastro, não usados para ocultar intervalos livres. A resposta é uma leitura informativa em um único snapshot de status e ocupação; não bloqueia horários nem garante que continuem livres na criação. A operação não requer nova migration ou dependência. Detalhes na ADR-019 de [docs/decisions.md](docs/decisions.md).
+
 ## Testes
 
 Em `backend/`, configure uma URL PostgreSQL para os testes:
@@ -150,7 +158,7 @@ $env:TEST_DATABASE_URL = "postgresql+psycopg://room_booking:room_booking@localho
 
 Os testes de integração criam e removem apenas schemas temporários com nomes aleatórios. O usuário de testes precisa de permissão para criar schemas. Sem `TEST_DATABASE_URL`, esses testes são ignorados; isso não equivale à validação da integração.
 
-A suíte cobre autenticação, gerenciamento de salas, criação/listagem/cancelamento de reservas, migrations, compatibilidade com a variante local da revisão `0001`, defaults, fuso, duração e consistência do cancelamento. Os testes de concorrência usam conexões independentes, eventos e observação dos bloqueios PostgreSQL: sobreposição, limite de três futuras, criação versus desativação, canceladores simultâneos, cancelamento versus criação e revalidação do relógio após espera. R6 inclui testes do limite exato de uma hora e de rollback sem auditoria parcial. Disponibilidade ainda precisa de implementação e testes.
+A suíte cobre autenticação, gerenciamento de salas, criação/listagem/cancelamento de reservas, disponibilidade, migrations, compatibilidade com a variante local da revisão `0001`, defaults, fuso, duração e consistência do cancelamento. Os testes de concorrência usam conexões independentes, eventos e observação dos bloqueios PostgreSQL: sobreposição, limite de três futuras, criação versus desativação, canceladores simultâneos, cancelamento versus criação e revalidação do relógio após espera. R6 inclui testes do limite exato de uma hora e de rollback sem auditoria parcial. Disponibilidade inclui testes de intervalos, calendário, salas inativas, privacidade e consistência de snapshot durante uma alteração concorrente.
 
 ## Uso de inteligência artificial
 

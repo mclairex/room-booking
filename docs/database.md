@@ -10,7 +10,7 @@ O sistema possuirá três tabelas principais:
 - `rooms`: salas de reunião e seus estados administrativos.
 - `reservations`: reservas e informações de cancelamento.
 
-A revisão `0002` alinha os atributos dos modelos e do banco com a modelagem aprovada. As CHECK constraints de domínio, capacidade, ordem dos horários, duração e consistência do cancelamento estão implementadas. A revisão `0003` adiciona a exclusion constraint de reservas ativas e um índice parcial por usuário/início. Criação, desativação e cancelamento implementam bloqueios transacionais, com testes PostgreSQL. R1 a R7 estão implementadas e testadas; disponibilidade permanece pendente. A implementação das migrations não implica sua aplicação automática ao banco de uso da aplicação.
+A revisão `0002` alinha os atributos dos modelos e do banco com a modelagem aprovada. As CHECK constraints de domínio, capacidade, ordem dos horários, duração e consistência do cancelamento estão implementadas. A revisão `0003` adiciona a exclusion constraint de reservas ativas e um índice parcial por usuário/início. Criação, desativação e cancelamento implementam bloqueios transacionais, com testes PostgreSQL. R1 a R7 estão implementadas e testadas. A disponibilidade é calculada a partir de reservas ativas, sem nova persistência ou migration. A implementação das migrations não implica sua aplicação automática ao banco de uso da aplicação.
 
 ### Classificação das definições
 
@@ -420,7 +420,7 @@ A revisão `0002` foi aplicada no banco local, que estava sem registros. `alembi
 
 A reversão de `0002` restaura a estrutura original de `0001`, removendo `number`, `updated_at` e `cancelled_by`. Não deve ser executada para corrigir um banco com informações nesses campos sem avaliar a perda de dados. Campos que excedam os tamanhos antigos impedem a reversão em vez de serem truncados.
 
-Desde a validação inicial de 0002, autenticação com Argon2id/JWT, gerenciamento de salas e criação, listagem e cancelamento de reservas foram implementados. A revisão 0003 e os protocolos das ADRs 016 e 018 acrescentaram as garantias e os testes de R1, R5, R6 e R7. A disponibilidade continua pendente; os registros históricos de aplicação de migrations acima não significam aplicação automática das revisões posteriores ao banco de uso da aplicação.
+Desde a validação inicial de 0002, autenticação com Argon2id/JWT, gerenciamento de salas, criação/listagem/cancelamento de reservas e disponibilidade foram implementados. A revisão 0003 e os protocolos das ADRs 016 e 018 acrescentaram as garantias e os testes de R1, R5, R6 e R7. A consulta de disponibilidade da ADR-019 calcula os intervalos sem novas tabelas ou colunas. Os registros históricos de aplicação de migrations acima não significam aplicação automática das revisões posteriores ao banco de uso da aplicação.
 
 ## 13. Pendências de validação
 

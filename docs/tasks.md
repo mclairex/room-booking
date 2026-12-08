@@ -158,12 +158,14 @@ Validação do cancelamento: `PATCH /reservations/{reservation_id}/cancel` prese
 
 Prioridade: P1
 
-- [ ] Definir o contrato do endpoint.
-- [ ] Consultar reservas ativas por sala e data.
-- [ ] Calcular os intervalos livres.
-- [ ] Tratar salas inativas.
-- [ ] Implementar o endpoint de disponibilidade.
-- [ ] Implementar testes de disponibilidade.
+- [x] Definir o contrato do endpoint.
+- [x] Consultar reservas ativas por sala e data.
+- [x] Calcular os intervalos livres.
+- [x] Tratar salas inativas.
+- [x] Implementar o endpoint de disponibilidade.
+- [x] Implementar testes de disponibilidade.
+
+Validação da disponibilidade: `GET /rooms/{room_id}/availability?date=AAAA-MM-DD` exige autenticação e retorna os intervalos livres entre 07h e 20h locais, com status administrativo e instantes em UTC. Uma única consulta mantém status e ocupação no mesmo snapshot. Considera reservas ativas de todos os usuários, sem expor seus dados; salas inativas retornam lista vazia. A suíte completa passou com 350 testes; após fortalecer o teste de consistência concorrente, os 36 testes finais de disponibilidade também passaram. Sem novas migrations ou dependências. As funcionalidades obrigatórias estão implementadas; a revisão final de qualidade, documentação e execução permanece pendente.
 
 ### Fase 07 — Qualidade e segurança
 

@@ -491,11 +491,35 @@ Rejeitar toda repetição com 409 faria o cliente tratar como falha uma operaç�
 
 Testes HTTP cobrem proprietário/administrador, responsável e instante persistidos, reserva alheia, sala inativa, repetição autorizada inclusive após início, credenciais, IDs, listagem do histórico, liberação de cota e horário e OpenAPI. Testes da regra temporal verificam exatamente uma hora, um microssegundo acima/abaixo e offsets diferentes. Testes PostgreSQL com conexões independentes cobrem dois canceladores, cancelamento/criação nas duas ordens, relógio avançando durante espera, timeout, releitura de cache e rollback sem auditoria parcial por violação real de constraint. Os limites de espera de produção permanecem os configurados no banco.
 
+## ADR-019 — Disponibilidade por sala e data
+
+**Status:** Implementada para RF19 e RF20.
+
+### Contrato e calendário
+
+`GET /rooms/{room_id}/availability?date=AAAA-MM-DD` exige usuário ou administrador autenticado. O ID deve ser INTEGER positivo e a data é obrigatória, com validação de calendário e mensagem em português com exemplo. Parâmetros desconhecidos são rejeitados. Responde 200 com `room_id`, `date`, `timezone`, `is_active` e `free_intervals`; cada intervalo contém somente `start_at` e `end_at`, serializados em UTC. A data representa o calendário de `America/Fortaleza`, e o período consultado vai das 07:00 às 20:00 locais. Credenciais inválidas retornam 401; sala inexistente, 404; ID ou data inválidos, 422.
+
+O resultado inclui todos os intervalos livres do dia inteiro, inclusive quando a data é passada ou o dia atual já começou. A consulta representa ocupação, não uma validação antecipada de criação: R2 e R3 continuam no cadastro. Por isso, intervalos menores que 30 minutos ou maiores que 4 horas não são descartados nem divididos artificialmente. O cliente escolhe um trecho e o cadastro aplica todas as regras.
+
+### Cálculo e consistência
+
+O serviço consulta sala e reservas em um único SELECT com LEFT OUTER JOIN, limitado à sala, status `active` e interseção com o horário de funcionamento. Isso preserva a sala quando não há reservas e mantém status e ocupação no mesmo snapshot sob READ COMMITTED. Nenhum responsável, ID de reserva ou dado de outro usuário é exposto. Reservas de todos os usuários bloqueiam os intervalos, pois a disponibilidade pertence à sala.
+
+O cálculo ordena os períodos ocupados, recorta os limites de funcionamento e avança um cursor, emitindo as lacunas. Reservas adjacentes não criam um intervalo vazio. Períodos sobrepostos ou contidos são unidos defensivamente, embora a exclusion constraint já impeça sobreposição de reservas ativas válidas. Reservas canceladas, outras salas e outros dias não bloqueiam a consulta.
+
+Uma sala inativa retorna 200 com `is_active: false` e lista vazia; uma sala ativa totalmente ocupada retorna lista vazia com `is_active: true`. Reservas existentes de salas inativas são preservadas. Usar o status explícito permite ao cliente distinguir as situações sem tratar uma sala existente como erro.
+
+### Alternativas e trade-offs
+
+Retornar 409 para salas inativas foi descartado em favor de uma resposta de consulta consistente com o estado administrativo. Exibir intervalos livres em uma sala inativa sugeriria horários utilizáveis para novas reservas. Consultas separadas de status e reservas poderiam misturar snapshots; foi adotada uma única leitura. Não foram adicionados cache, locks de escrita, dependências ou migrations. A disponibilidade é informativa: uma alteração posterior pode invalidar o horário mostrado, e somente a criação confirma a reserva sob os bloqueios e constraints existentes.
+
+### Validação
+
+Testes do cálculo cobrem dia vazio/cheio, lacunas, períodos fora de ordem, adjacência, recortes, sobreposição defensiva e lacunas curtas. Testes HTTP PostgreSQL cobrem os dois papéis, autenticação, IDs/datas inválidos e extremos, mensagens, UTC/fuso, privacidade, reservas canceladas/outras salas/dias e salas inativas sem alteração do histórico. Um teste com conexão independente modifica status e ocupação após o snapshot e verifica que a resposta não mistura os estados; a consulta seguinte vê a mudança. Outro percorre criação, cancelamento e desativação pelos endpoints e verifica a disponibilidade resultante.
+
 ## Decisões pendentes
 
-- Contrato de disponibilidade, usando o fuso já aprovado.
 - Formato padronizado de erros.
-- Comportamento da consulta de disponibilidade para salas inativas.
 - Limites operacionais de espera e repetição de transações em produção.
 
 ## Modelo para novas decisões

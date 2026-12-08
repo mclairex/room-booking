@@ -249,6 +249,20 @@ A inclusão de uma ferramenta nesta seção não significa que ela já tenha sid
 
 **Observações:** Nenhum commit, push, remoção de stash ou mudança de branch/HEAD foi realizado. Alterações preparadas no índice para revisão e commit da desenvolvedora. Porta temporária 15432 removida após os testes, preservando o estado anterior do serviço e os dados.
 
+### 08/12/2026 — Disponibilidade por sala e data
+
+**Ferramenta:** Codex.
+
+**Categoria:** Implementação / Revisão / Testes / Documentação.
+
+**Objetivo e contribuição:** Implementação de `GET /rooms/{room_id}/availability?date=AAAA-MM-DD` para usuários autenticados, com reservas ativas e status da sala lidos em um único snapshot. Cálculo de lacunas entre 07h e 20h locais, ignorando canceladas e preservando privacidade. Definição do retorno de salas inativas como status explícito e lista vazia, consulta de calendário sem recorte pelo relógio atual e intervalos em UTC. Validação da data com mensagem em português e exemplo. Conferidas e preservadas as mensagens amigáveis já existentes na criação de reservas, conforme comentário da desenvolvedora. Registro do contrato e trade-offs na ADR-019 e conclusão da Fase 06.
+
+**Arquivos afetados:** `backend/app/routers/room.py`, `backend/app/schemas/availability.py`, `backend/app/services/availability.py`, `backend/tests/test_availability.py`, `README.md`, `docs/tasks.md`, `docs/architecture.md`, `docs/database.md`, `docs/decisions.md` e este registro.
+
+**Validação:** Na primeira tentativa, os dez testes do cálculo passaram e a integração falhou na preparação por PostgreSQL indisponível, pois o Docker Desktop estava desligado. Após iniciar o Docker e o mapeamento temporário, os 35 testes iniciais passaram. Acrescentado ciclo HTTP completo de criação/cancelamento/desativação: suíte completa com **350 testes aprovados em 51,39 segundos**. Após substituir a verificação da forma da consulta por um teste comportamental de snapshot com alteração real em conexão independente, nova execução do arquivo final de disponibilidade: **36 testes aprovados em 5,08 segundos**. Cobertura de lacunas e limites, adjacência, recorte, períodos fora de ordem/sobrepostos, intervalos curtos, privacidade, canceladas, outras salas/dias, salas inativas, credenciais, IDs/datas extremos e inválidos, mensagens, UTC/fuso, snapshot concorrente e OpenAPI. `git diff --check` sem erros de whitespace.
+
+**Limitações e ambiente:** Nenhuma nova migration, dependência, cache ou bloqueio de escrita. A disponibilidade é informativa, sem garantia de manter um período livre até a criação. O Docker Desktop foi iniciado para os testes e permanece disponível; o mapeamento temporário na porta 15432 foi removido ao final, restaurando o serviço sem porta publicada e preservando o volume de dados. A revisão final de qualidade, documentação e execução do ambiente continua pendente. Sem commit ou push.
+
 ## 5. Modelo de registro
 
 ### DD/MM/AAAA — Título da atividade
