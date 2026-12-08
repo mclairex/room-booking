@@ -394,7 +394,7 @@ O endpoint usa um caminho de ação, em vez de um contrato genérico de atualiza
 
 ## ADR-016 — Criação de reservas e controle de concorrência
 
-**Status:** Aprovada pela desenvolvedora e implementada para criação de reservas. A listagem posterior está documentada na ADR-017; cancelamento e disponibilidade permanecem pendentes.
+**Status:** Aprovada pela desenvolvedora e implementada para criação de reservas. Listagem e cancelamento posteriores estão documentados nas ADRs 017 e 018; disponibilidade permanece pendente.
 
 ### Escopo e contrato
 
@@ -463,10 +463,37 @@ Filtrar somente pelo início poderia omitir reservas que atravessam o limite ini
 
 A validação das datas de criação usa mensagens próprias em português com exemplo para formato inválido e ausência de fuso, evitando mensagens genéricas em inglês ou o prefixo `Value error` nesses casos. Datas dos filtros também recebem orientação em português sobre o formato. O envelope HTTP permanece `detail`, sem padronização global de erros neste incremento. Uma futura interface poderá apresentar ou adaptar a mensagem.
 
+## ADR-018 — Cancelamento de reservas e antecedência mínima
+
+**Status:** Implementada para RF16, RF17, RF18 e R6.
+
+### Contrato e permissões
+
+`PATCH /reservations/{reservation_id}/cancel` exige autenticação e não recebe corpo. Usuários podem cancelar apenas suas reservas; administradores podem cancelar qualquer reserva, também respeitando uma hora de antecedência. O ID deve ser INTEGER positivo. Responde 200 com os campos de `ReservationResponse` mais `cancelled_at` e `cancelled_by`, com instantes em UTC. A reserva não é excluída, e os dados de proprietário, sala, período e criação são preservados.
+
+Sem autenticação retorna 401; reserva inexistente, 404; proprietário diferente sem papel administrativo, 403; prazo insuficiente ou mudança inesperada da sala durante a operação, 409; ID inválido, 422; falhas temporárias de transação, 503 sem detalhes internos. O papel atual é relido sob bloqueio, sem confiar no token. A autorização é verificada mesmo quando a reserva já está cancelada.
+
+Uma repetição autorizada retorna 200 com os dados originais de cancelamento, sem substituir responsável ou instante. A verificação temporal só é necessária na transição de `active` para `cancelled`; retornar um cancelamento já realizado não é um novo cancelamento, mesmo após o início da reserva. Uma sala inativa não impede cancelar uma reserva anterior.
+
+### Transação e concorrência
+
+O serviço reutiliza a sessão e a transação da requisição, sob READ COMMITTED. Adquire bloqueios na ordem **usuário solicitante → sala → reserva**. A sala é identificada por uma leitura inicial e depois bloqueada antes da reserva. A reserva é relida com `populate_existing=True`; se a sala tiver mudado fora desse protocolo entre as leituras, a operação é revertida com conflito. Os dados de autorização e status são verificados sob bloqueio.
+
+Bloquear o solicitante primeiro mantém a ordem usada pela criação e coordena a FK de `cancelled_by`. Bloquear a sala antes da reserva coordena cancelamento, criação e desativação, incluindo a liberação de intervalos na exclusion constraint. O usuário bloqueado é o solicitante, que pode ser um administrador diferente do proprietário. A contagem de futuras só diminui no cancelamento; R5 continua dependendo da contagem sob bloqueio no serviço de criação.
+
+Após os bloqueios, `clock_timestamp()` fornece a referência temporal. A transição é permitida quando `start_at - agora >= uma hora`, incluindo exatamente uma hora. Atualiza `status`, `cancelled_at` e `cancelled_by` na mesma transação; commit confirma todos os campos e rollback desfaz a operação nas falhas. Conflitos temporários usam o tratamento já adotado na criação, sem repetição automática. `refresh` ocorre após o commit e uma falha nessa leitura não desfaz a escrita confirmada.
+
+### Alternativas e trade-offs
+
+Rejeitar toda repetição com 409 faria o cliente tratar como falha uma operação que já atingiu o estado desejado; retornar o registro original simplifica novas tentativas e preserva a auditoria. Permitir que administradores ignorem o prazo contrariaria R6 e RF17. Excluir registros contrariaria RF18. Bloquear também a sala aumenta a contenção, mas mantém um protocolo simples e consistente com os serviços existentes. Não há nova migration: as colunas e a constraint de consistência do cancelamento já existem.
+
+### Validação
+
+Testes HTTP cobrem proprietário/administrador, responsável e instante persistidos, reserva alheia, sala inativa, repetição autorizada inclusive após início, credenciais, IDs, listagem do histórico, liberação de cota e horário e OpenAPI. Testes da regra temporal verificam exatamente uma hora, um microssegundo acima/abaixo e offsets diferentes. Testes PostgreSQL com conexões independentes cobrem dois canceladores, cancelamento/criação nas duas ordens, relógio avançando durante espera, timeout, releitura de cache e rollback sem auditoria parcial por violação real de constraint. Os limites de espera de produção permanecem os configurados no banco.
+
 ## Decisões pendentes
 
-- Protocolo transacional e concorrência do cancelamento de reservas.
-- Contratos de cancelamento e disponibilidade, usando o fuso já aprovado.
+- Contrato de disponibilidade, usando o fuso já aprovado.
 - Formato padronizado de erros.
 - Comportamento da consulta de disponibilidade para salas inativas.
 - Limites operacionais de espera e repetição de transações em produção.

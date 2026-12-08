@@ -211,6 +211,44 @@ A inclusão de uma ferramenta nesta seção não significa que ela já tenha sid
 
 **Limitações e ambiente:** Porta temporária 15432 removida após os testes, devolvendo o serviço ao estado inicial sem porta publicada. Nenhuma alteração adicional de migration ou do isolamento transacional. Contagem e itens são lidos por consultas separadas, podendo refletir instantes diferentes sob escritas concorrentes. A API fornece as mensagens; uma futura interface poderá apresentá-las ou adaptá-las. Cancelamento, R6 e disponibilidade seguem pendentes. Sem commit ou push.
 
+### 08/12/2026 — Cancelamento de reservas e R6
+
+**Ferramenta:** Codex.
+
+**Categoria:** Implementação / Revisão / Testes / Documentação.
+
+**Objetivo e contribuição:** Implementação de `PATCH /reservations/{reservation_id}/cancel` para proprietário ou administrador, com antecedência mínima inclusiva de uma hora e auditoria persistida. Serviço com bloqueios na ordem solicitante → sala → reserva, releitura, referência temporal após espera, rollback e tratamento de falhas temporárias. Resposta de cancelamento específica com `cancelled_at` e `cancelled_by`, preservando o contrato de criação/listagem. Repetição autorizada preserva a auditoria original. Registro do contrato e trade-offs na ADR-018 e atualização do progresso das regras R1 a R7.
+
+**Arquivos afetados:** `backend/app/services/reservation.py`, `backend/app/routers/reservation.py`, `backend/app/schemas/reservation.py`, `backend/tests/test_reservation_api.py`, `backend/tests/test_reservation_concurrency.py`, `backend/tests/test_reservation_cancellation.py`, `README.md`, `docs/architecture.md`, `docs/database.md`, `docs/decisions.md`, `docs/tasks.md` e este registro.
+
+**Validação:** Execução direcionada com 95 testes aprovados. Após acrescentar os casos de cache e falha de gravação da auditoria, suíte completa com PostgreSQL em schemas isolados: **314 testes aprovados em 45,52 segundos**, incluindo 33 novos casos. Verificados os dois papéis, reserva alheia, sala inativa, horário passado/início/menos de uma hora, limite exato ±1 microssegundo, offsets, repetição sem sobrescrever auditoria, histórico, liberação de cota/intervalo, credenciais, IDs e OpenAPI. Testes com conexões independentes verificam canceladores simultâneos, cancelamento/criação nas duas ordens, prazo cruzado durante espera real, timeout, cache antigo e rollback sem auditoria parcial por violação de constraint. `git diff --check` sem erros de whitespace.
+
+**Limitações e ambiente:** Override temporário na porta 15432 removido após os testes, restaurando o serviço ao estado inicial sem porta publicada. Nenhuma nova migration ou aplicação de revisão ao schema de uso da API. Os limites operacionais de espera seguem a configuração do PostgreSQL; não foram provocados todos os SQLSTATE transitórios tratados. Disponibilidade e as revisões finais de qualidade/execução permanecem pendentes. Sem commit ou push.
+
+### 08/12/2026 — Resolução de conflitos de stash na branch dev
+
+**Ferramenta:** Codex.
+
+**Categoria:** Revisão / Resolução de conflitos / Testes / Documentação.
+
+**Objetivo e contribuição:** Resolução dos 11 arquivos em conflito após aplicação do stash de `main` (base `22181f3`) sobre `dev` ainda em `451db58`. Comparação por hashes comprovou que os cinco arquivos de código presentes no diretório de trabalho eram idênticos à versão do stash e preservavam o cancelamento. Esses arquivos foram apenas adicionados ao índice, sem sobrescrita. Recuperadas do commit 22181f3 sete dependências ausentes da criação/listagem: registro do router, isolamento, modelo, bloqueio de desativação, migration 0003 e testes de schemas/banco. A documentação completa do stash foi selecionada após comprovar que o lado dev correspondia ao HEAD anterior, sem alterações próprias adicionais. Incluído o teste de cancelamento que permanecia não rastreado.
+
+**Validação:** Código preparado no índice comparado com o stash sem diferenças nos arquivos de aplicação, testes de reservas recuperados e migration 0003. `git ls-files -u` vazio, ausência de marcadores de conflito e `git diff --cached --check` sem erros. Suíte completa no PostgreSQL: **314 testes aprovados em 44,30 segundos**.
+
+**Observações:** A revisão automática rejeitou a primeira tentativa de restauração em lote por risco de perda do cancelamento; a ação não foi executada. Após as verificações de equivalência, a resolução foi feita em grupos específicos, preservando o código atual. HEAD de dev e stash mantidos nos mesmos hashes; nenhuma branch foi movida, nenhum stash foi removido e nenhum commit ou push foi realizado. Override temporário de testes na porta 15432 removido ao final, preservando a configuração versionada e os dados.
+
+### 08/12/2026 — Resolução após sincronização de dev com main
+
+**Ferramenta:** Codex.
+
+**Categoria:** Resolução de conflitos / Revisão / Testes / Documentação.
+
+**Contribuição:** Após a desenvolvedora sincronizar `dev` com `origin/main` em `22181f3`, resolução dos 11 conflitos da reaplicação do stash. Preservadas a base já integrada de criação/listagem e as alterações de cancelamento, incluindo suas exceções específicas. Removidos os marcadores e duas repetições exatas dos registros de validação no backlog, comparando cada resultado com a versão completa preservada no stash. O teste de cancelamento já preparado no índice foi mantido.
+
+**Validação:** Suíte completa com PostgreSQL em schemas isolados: **314 testes aprovados em 49,54 segundos**. `git ls-files -u` vazio, ausência de marcadores e `git diff --cached --check` sem erros. O diff preparado corresponde ao cancelamento sobre a base de reservas já integrada.
+
+**Observações:** Nenhum commit, push, remoção de stash ou mudança de branch/HEAD foi realizado. Alterações preparadas no índice para revisão e commit da desenvolvedora. Porta temporária 15432 removida após os testes, preservando o estado anterior do serviço e os dados.
+
 ## 5. Modelo de registro
 
 ### DD/MM/AAAA — Título da atividade

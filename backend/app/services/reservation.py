@@ -28,6 +28,76 @@ class ReservationFilterForbiddenError(Exception):
     pass
 
 
+class ReservationNotFoundError(Exception):
+    pass
+
+
+class ReservationCancellationForbiddenError(Exception):
+    pass
+
+
+class ReservationCancellationDeadlineError(ReservationConflictError):
+    pass
+
+
+class ReservationStaleStateError(ReservationConflictError):
+    pass
+
+
+def validate_cancellation_deadline(start_at: datetime, now: datetime) -> None:
+    if start_at - now < timedelta(hours=1):
+        raise ReservationCancellationDeadlineError(
+            "A reserva só pode ser cancelada com pelo menos uma hora de antecedência."
+        )
+
+
+def cancel_reservation(db: Session, user_id: int, reservation_id: int) -> Reservation:
+    try:
+        actor = db.scalar(
+            select(User).where(User.id == user_id).with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        if actor is None:
+            raise ReservationStaleStateError("O usuário não está mais disponível.")
+
+        # A sala permite coordenar cancelamento e criação sem inverter os bloqueios.
+        room_id = db.scalar(select(Reservation.room_id).where(Reservation.id == reservation_id))
+        if room_id is None:
+            raise ReservationNotFoundError
+        db.scalar(select(Room).where(Room.id == room_id).with_for_update())
+        reservation = db.scalar(
+            select(Reservation).where(Reservation.id == reservation_id).with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        if reservation is None:
+            raise ReservationNotFoundError
+        if actor.role != "admin" and reservation.user_id != actor.id:
+            raise ReservationCancellationForbiddenError
+        if reservation.room_id != room_id:
+            raise ReservationStaleStateError("A reserva foi alterada. Consulte os dados e tente novamente.")
+        if reservation.status != "cancelled":
+            now = db.scalar(select(func.clock_timestamp()))
+            validate_cancellation_deadline(reservation.start_at, now)
+            reservation.status = "cancelled"
+            reservation.cancelled_at = now
+            reservation.cancelled_by = actor.id
+        db.commit()
+    except DBAPIError as error:
+        db.rollback()
+        if getattr(error.orig, "sqlstate", None) in {"40P01", "55P03", "40001", "57014"}:
+            raise ReservationTemporarilyUnavailableError from None
+        raise
+    except (
+        ReservationNotFoundError, ReservationCancellationForbiddenError,
+        ReservationConflictError, SQLAlchemyError,
+    ):
+        db.rollback()
+        raise
+
+    db.refresh(reservation)
+    return reservation
+
+
 def list_reservations(db: Session, current_user: User, query: ReservationListQuery) -> ReservationPage:
     filters = []
     if current_user.role != "admin":

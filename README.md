@@ -26,7 +26,7 @@ O projeto utiliza uma estrutura Monorepo, mantendo backend, frontend e documenta
 
 ## Status
 
-Projeto em desenvolvimento. Cadastro, login JWT, identificação de usuários, autorização administrativa e provisionamento de administradores estão implementados. O gerenciamento de salas oferece cadastro, listagem, edição e desativação. A criação de reservas está disponível em `POST /reservations`, com regras R1, R2, R3, R4, R5 e R7 e testes de concorrência PostgreSQL. `GET /reservations` oferece listagem paginada, restrita às próprias reservas para usuários comuns, e filtros administrativos. Cancelamento (R6) e disponibilidade permanecem pendentes.
+Projeto em desenvolvimento. Cadastro, login JWT, identificação de usuários, autorização administrativa e provisionamento de administradores estão implementados. O gerenciamento de salas oferece cadastro, listagem, edição e desativação. Reservas oferecem criação (`POST /reservations`), listagem paginada com filtros administrativos (`GET /reservations`) e cancelamento (`PATCH /reservations/{reservation_id}/cancel`). As regras R1 a R7 possuem implementação e testes, incluindo concorrência PostgreSQL. Disponibilidade e a revisão final de qualidade/execução permanecem pendentes.
 
 ## Execução local — Windows / PowerShell
 
@@ -131,6 +131,14 @@ Filtros enviados por usuários comuns retornam 403; eles podem usar apenas pagin
 
 Mensagens de validação de data/hora na criação são retornadas em português no campo `detail[].msg`, com exemplo de preenchimento. Datas inválidas e ausência de fuso recebem mensagens específicas; a API não exige que uma futura interface mostre o texto bruto.
 
+## Cancelamento de reservas
+
+Execute `PATCH /reservations/{reservation_id}/cancel` com token Bearer, sem corpo. Usuários comuns cancelam apenas as próprias reservas; administradores podem cancelar qualquer uma. Ambos precisam respeitar pelo menos uma hora de antecedência, inclusive exatamente uma hora. O relógio do banco é consultado depois da espera pelos bloqueios.
+
+A resposta 200 contém os dados da reserva, `status: "cancelled"`, `cancelled_at` em UTC e `cancelled_by` com o ID do solicitante. O registro é preservado. Uma repetição autorizada retorna o cancelamento original sem substituir responsável ou horário, inclusive após o início da reserva. Uma sala inativa não impede o cancelamento. O histórico continua na listagem; a reserva cancelada deixa de consumir a cota de futuras e de bloquear o intervalo na sala.
+
+Credenciais inválidas retornam 401; falta de permissão, 403; reserva inexistente, 404; antecedência insuficiente ou alteração inesperada da sala durante a operação, 409; ID inválido, 422; falha temporária da transação, 503. Os bloqueios seguem a ordem solicitante → sala → reserva, com releitura do papel e do registro e gravação conjunta do status e da auditoria. Não há nova migration para esta operação; os campos já existem no schema. Detalhes na ADR-018 de [docs/decisions.md](docs/decisions.md).
+
 ## Testes
 
 Em `backend/`, configure uma URL PostgreSQL para os testes:
@@ -142,7 +150,7 @@ $env:TEST_DATABASE_URL = "postgresql+psycopg://room_booking:room_booking@localho
 
 Os testes de integração criam e removem apenas schemas temporários com nomes aleatórios. O usuário de testes precisa de permissão para criar schemas. Sem `TEST_DATABASE_URL`, esses testes são ignorados; isso não equivale à validação da integração.
 
-A suíte cobre autenticação, gerenciamento de salas, criação de reservas, migrations, compatibilidade com a variante local da revisão `0001`, defaults, fuso, duração e consistência do cancelamento. Os testes de concorrência usam conexões independentes, eventos e observação dos bloqueios PostgreSQL: sobreposição, limite de três reservas futuras, criação versus desativação nas duas ordens e revalidação do relógio após espera. Cancelamento e sua regra R6 ainda precisam de implementação e testes.
+A suíte cobre autenticação, gerenciamento de salas, criação/listagem/cancelamento de reservas, migrations, compatibilidade com a variante local da revisão `0001`, defaults, fuso, duração e consistência do cancelamento. Os testes de concorrência usam conexões independentes, eventos e observação dos bloqueios PostgreSQL: sobreposição, limite de três futuras, criação versus desativação, canceladores simultâneos, cancelamento versus criação e revalidação do relógio após espera. R6 inclui testes do limite exato de uma hora e de rollback sem auditoria parcial. Disponibilidade ainda precisa de implementação e testes.
 
 ## Uso de inteligência artificial
 

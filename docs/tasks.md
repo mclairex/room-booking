@@ -143,14 +143,16 @@ Prioridade: P0
 - [x] Implementar filtros administrativos.
 - [x] Implementar paginação.
 - [x] Aplicar e testar o escopo de acesso na listagem, inclusive no total da página.
-- [ ] Implementar cancelamento de reservas.
-- [ ] Implementar validação da antecedência de cancelamento.
-- [ ] Implementar controle de permissões.
-- [ ] Implementar testes das regras de negócio.
+- [x] Implementar cancelamento de reservas.
+- [x] Implementar validação da antecedência de cancelamento.
+- [x] Implementar controle de permissões.
+- [x] Implementar testes das regras de negócio.
 
 Validação da criação de reservas: `POST /reservations` cria reservas do usuário autenticado, incluindo administradores, com validações temporais, conflito de agenda, limite de três futuras e rejeição de salas inativas. A revisão 0003 adiciona exclusion constraint GiST e índice parcial. Os serviços usam READ COMMITTED, bloqueios usuário → sala e relógio do banco após a espera. A suíte completa totalizou 243 testes aprovados, incluindo 52 novos casos e oito testes de concorrência/bloqueios com conexões PostgreSQL independentes. O teste de timeout é real; os demais SQLSTATE transitórios são tratados, mas não foram todos provocados. Listagem, cancelamento, R6 e disponibilidade seguem pendentes. A migration foi validada em schemas isolados, sem atualizar a revisão do schema de uso da aplicação.
 
 Validação da listagem de reservas: `GET /reservations` retorna página com `items`, `total`, `page` e `page_size`, ordenada por início e ID. Usuários comuns veem apenas suas reservas; administradores consultam todas e combinam filtros por sala, usuário e datas inclusivas no fuso de negócio. Os filtros selecionam reservas que intersectam o período. As mensagens de data da criação agora orientam o preenchimento em português, com exemplo e tratamento específico para fuso ausente. A suíte completa totalizou 281 testes aprovados, incluindo 38 novos casos de mensagens HTTP, privacidade, filtros, paginação, limites temporais e mudança de papel com o mesmo token. Nenhuma migration adicional. Cancelamento, R6 e disponibilidade permanecem pendentes.
+
+Validação do cancelamento: `PATCH /reservations/{reservation_id}/cancel` preserva o registro, valida proprietário ou papel administrativo e exige pelo menos uma hora de antecedência após adquirir bloqueios na ordem solicitante → sala → reserva. A auditoria é persistida junto ao status e preservada em repetições autorizadas. A suíte completa totalizou 314 testes aprovados, incluindo 33 novos casos de HTTP, limite exato, offsets, concorrência, timeout, cache e rollback. Não há nova migration. A Fase 05 está concluída; a Fase 06 e as revisões finais de qualidade/execução permanecem pendentes.
 
 ### Fase 06 — Disponibilidade
 
@@ -218,7 +220,7 @@ Prioridade: P0
 | R3 — Duração da reserva | CHECK e schema HTTP implementados | Limites de 30 minutos e 4 horas e valores inválidos |
 | R4 — Horário de funcionamento | Validação no fuso America/Fortaleza | Limites 07:00/20:00, mesmo dia e offsets equivalentes |
 | R5 — Limite de reservas | Bloqueio de usuário antes da contagem | Limite por papel, exclusões da contagem e duas criações simultâneas em salas diferentes |
-| R6 — Antecedência de cancelamento | Pendente | Pendente |
+| R6 — Antecedência de cancelamento | Autorização e relógio do banco após bloqueios, mínimo inclusivo de uma hora | Limite exato ±1 microssegundo, ambos os papéis, espera real, repetições e auditoria |
 | R7 — Sala inativa | Bloqueio e releitura da sala em criação/desativação | Rejeição HTTP, cache antigo e concorrência nas duas ordens |
 
 ## 5. Critérios de conclusão

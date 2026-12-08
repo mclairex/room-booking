@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_user
@@ -8,23 +8,67 @@ from app.db.session import get_db
 from app.models.reservation import Reservation
 from app.models.user import User
 from app.schemas.reservation import (
+    ReservationCancellationResponse,
     ReservationCreate,
     ReservationListQuery,
     ReservationPage,
     ReservationResponse,
 )
 from app.services.reservation import (
+    ReservationCancellationForbiddenError,
     ReservationConflictError,
     ReservationFilterForbiddenError,
+    ReservationNotFoundError,
     ReservationPeriodError,
     ReservationTemporarilyUnavailableError,
     create_reservation,
+    cancel_reservation,
     list_reservations,
 )
 from app.services.room import RoomNotFoundError
 
 
 router = APIRouter(prefix="/reservations", tags=["Reservas"])
+
+
+@router.patch(
+    "/{reservation_id}/cancel",
+    summary="Cancelar reserva",
+    description=(
+        "Cancela uma reserva com pelo menos uma hora de antecedência. "
+        "Usuários podem cancelar somente suas reservas; administradores podem cancelar qualquer uma. "
+        "A antecedência também é obrigatória para administradores e é verificada após os bloqueios. "
+        "Sem corpo de requisição. Preserva o registro e informa quem cancelou e quando. "
+        "Repetir um cancelamento autorizado retorna os dados originais, sem nova alteração."
+    ),
+    response_model=ReservationCancellationResponse,
+    responses={
+        200: {"description": "Reserva cancelada, com histórico preservado."},
+        401: {"description": "Credenciais de autenticação ausentes ou inválidas."},
+        403: {"description": "Sem permissão para cancelar esta reserva."},
+        404: {"description": "Reserva não encontrada."},
+        409: {"description": "Antecedência insuficiente ou reserva alterada durante a operação."},
+        422: {"description": "Identificador inválido."},
+        503: {"description": "Falha temporária na transação; tente novamente."},
+    },
+)
+def cancel_existing_reservation(
+    reservation_id: Annotated[int, Path(gt=0, le=2_147_483_647)],
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Reservation:
+    try:
+        return cancel_reservation(db, current_user.id, reservation_id)
+    except ReservationNotFoundError:
+        raise HTTPException(status_code=404, detail="Reserva não encontrada.") from None
+    except ReservationCancellationForbiddenError:
+        raise HTTPException(status_code=403, detail="Você não tem permissão para cancelar esta reserva.") from None
+    except ReservationConflictError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from None
+    except ReservationTemporarilyUnavailableError:
+        raise HTTPException(
+            status_code=503, detail="Não foi possível cancelar a reserva agora. Tente novamente."
+        ) from None
 
 
 @router.get(
