@@ -10,7 +10,7 @@ O sistema possuirá três tabelas principais:
 - `rooms`: salas de reunião e seus estados administrativos.
 - `reservations`: reservas e informações de cancelamento.
 
-A revisão `0002` alinha os atributos dos modelos e do banco com a modelagem aprovada. As CHECK constraints de domínio, capacidade, ordem dos horários, duração e consistência do cancelamento estão implementadas. A revisão `0003` adiciona a exclusion constraint de reservas ativas e um índice parcial por usuário/início. O serviço de criação e a desativação implementam bloqueios transacionais, com testes PostgreSQL de R1, R5 e R7. Cancelamento e R6 permanecem pendentes. A implementação das migrations não implica sua aplicação automática ao banco de uso da aplicação.
+A revisão `0002` alinha os atributos dos modelos e do banco com a modelagem aprovada. As CHECK constraints de domínio, capacidade, ordem dos horários, duração e consistência do cancelamento estão implementadas. A revisão `0003` adiciona a exclusion constraint de reservas ativas e um índice parcial por usuário/início. Criação, desativação e cancelamento implementam bloqueios transacionais, com testes PostgreSQL. R1 a R7 estão implementadas e testadas. A disponibilidade é calculada a partir de reservas ativas, sem nova persistência ou migration. A implementação das migrations não implica sua aplicação automática ao banco de uso da aplicação.
 
 ### Classificação das definições
 
@@ -336,14 +336,14 @@ A composição final dos índices dependerá das consultas implementadas e da an
 | R3 — Duração entre 30 minutos e 4 horas | Validação implementada no schema HTTP | CHECKs de ordem e duração implementadas; limites testados no PostgreSQL |
 | R4 — Mesmo dia, entre 07:00 e 20:00 | Converter para o fuso de negócio e validar os limites | Sem constraint adicional definida nesta etapa |
 | R5 — No máximo três reservas ativas futuras | Contar reservas com status `active` e início futuro | Bloqueio transacional do usuário implementado antes da contagem |
-| R6 — Cancelamento com antecedência mínima de uma hora | Validar autorização e revalidar a antecedência | Bloqueio da reserva proposto |
+| R6 — Cancelamento com antecedência mínima de uma hora | Autorização e relógio após os bloqueios, com limite inclusivo de uma hora | Bloqueios solicitante → sala → reserva implementados e testados |
 | R7 — Não reservar salas inativas | Reler e verificar o estado administrativo sob bloqueio | Bloqueio transacional da sala implementado em criação e desativação |
 
 Constraints complementam as validações da aplicação. Nenhuma regra deverá ser considerada atendida apenas por estar descrita neste documento.
 
 ## 10. Estratégia de concorrência
 
-As estratégias de criação e desativação desta seção estão implementadas e testadas com conexões PostgreSQL independentes, conforme a ADR-016. O protocolo de cancelamento continua proposto.
+As estratégias de criação, desativação e cancelamento desta seção estão implementadas e testadas com conexões PostgreSQL independentes, conforme as ADRs 016 e 018.
 
 ### 10.1. Sobreposição de reservas — R1
 
@@ -379,23 +379,23 @@ Reservas confirmadas antes da desativação permanecerão válidas.
 
 ### 10.4. Cancelamento — R6
 
-O cancelamento deverá:
+O cancelamento executa:
 
-1. Adquirir o bloqueio da reserva.
+1. Adquirir os bloqueios do solicitante, da sala e da reserva, nessa ordem.
 2. Revalidar seu status e a autorização do solicitante.
 3. Revalidar a antecedência mínima de uma hora com uma referência temporal atualizada.
 4. Atualizar conjuntamente `status`, `cancelled_at` e `cancelled_by`.
 5. Concluir a transação.
 
-O comportamento de uma nova tentativa de cancelamento de uma reserva já cancelada deverá ser definido no contrato do endpoint.
+Uma repetição autorizada retorna o cancelamento original sem alterar responsável ou instante, inclusive se o prazo já tiver passado. A autorização é verificada antes dessa resposta. Cancelamentos em salas inativas são permitidos quando respeitam R6. O registro permanece armazenado e a auditoria é gravada junto ao status na mesma transação.
 
 ### 10.5. Ordem dos bloqueios
 
-A criação bloqueia **usuário → sala**; a desativação bloqueia somente a sala. O serviço conclui a transação com commit ou rollback, reutilizando a transação iniciada pela autenticação. Nenhuma escrita não relacionada deve ser acumulada nessa sessão. O protocolo adicional de cancelamento ainda precisa ser definido.
+A criação bloqueia **usuário → sala**; a desativação bloqueia somente a sala; o cancelamento bloqueia **solicitante → sala → reserva**. Os serviços concluem a transação com commit ou rollback, reutilizando a transação iniciada pela autenticação. Nenhuma escrita não relacionada deve ser acumulada nessa sessão. O solicitante do cancelamento pode ser um administrador diferente do proprietário.
 
 Todas as operações que adquirirem múltiplos bloqueios deverão seguir uma ordem consistente para reduzir o risco de deadlock.
 
-Na criação, deadlocks, timeout de bloqueio, cancelamento de consulta e falha de serialização revertem a transação e geram 503 sem detalhes internos. Não há repetição automática. Os limites de espera são os configurados no PostgreSQL; este incremento não impõe um prazo próprio. Os bloqueios serializam também solicitações não sobrepostas da mesma sala. R5 e R7 dependem de escritores que respeitem o protocolo; R1 possui garantia adicional na constraint do banco.
+Na criação, deadlocks, timeout de bloqueio, cancelamento de consulta e falha de serialização revertem a transação e geram 503 sem detalhes internos. Não há repetição automática. A aplicação configura prazo de conexão padrão de 5 segundos e lock_timeout padrão de 5000 ms, ajustáveis pelas variáveis documentadas na ADR-020; o Alembic usa somente o prazo de conexão. Os bloqueios serializam também solicitações não sobrepostas da mesma sala. R5 e R7 dependem de escritores que respeitem o protocolo; R1 possui garantia adicional na constraint do banco.
 
 ## 11. Segurança e preservação do histórico
 
@@ -420,24 +420,26 @@ A revisão `0002` foi aplicada no banco local, que estava sem registros. `alembi
 
 A reversão de `0002` restaura a estrutura original de `0001`, removendo `number`, `updated_at` e `cancelled_by`. Não deve ser executada para corrigir um banco com informações nesses campos sem avaliar a perda de dados. Campos que excedam os tamanhos antigos impedem a reversão em vez de serem truncados.
 
-Continuam pendentes a exclusion constraint de R1, os bloqueios transacionais de R5, R6 e R7 e os serviços de autenticação, salas e reservas. A existência de `password_hash` não significa que Argon2id já esteja implementado.
+Desde a validação inicial de 0002, autenticação com Argon2id/JWT, gerenciamento de salas, criação/listagem/cancelamento de reservas e disponibilidade foram implementados. A revisão 0003 e os protocolos das ADRs 016 e 018 acrescentaram as garantias e os testes de R1, R5, R6 e R7. A consulta de disponibilidade da ADR-019 calcula os intervalos sem novas tabelas ou colunas. Os registros históricos de aplicação de migrations acima não significam aplicação automática das revisões posteriores ao banco de uso da aplicação.
 
 ## 13. Pendências de validação
 
+A revisão final confirmou a revisão 0003 no schema de uso da API e `alembic check` sem diferenças. As três chaves estrangeiras de reservas usam NO ACTION, preservando histórico sem exclusão em cascata. Foram inspecionados os índices e caminhos de plano para contagem por usuário e consulta por sala, com seleção sequencial desabilitada somente na transação de diagnóstico; isso comprova caminhos disponíveis, não desempenho em produção sob carga.
+
 - [x] Alinhar models, migrations e banco com os atributos aprovados.
-- [ ] Definir a normalização de e-mail.
+- [x] Definir a normalização de e-mail (strip e lowercase nos schemas de cadastro/login).
 - [x] Definir o provisionamento inicial de administradores por comando local (ADR-011).
 - [x] Aprovar Teresina/Piauí como localidade de negócio e configurar `America/Fortaleza` como identificador IANA.
-- [ ] Definir o contrato temporal da API.
-- [ ] Validar a criação da extensão `btree_gist`.
-- [ ] Definir nomes das constraints e ações referenciais.
-- [ ] Definir isolamento, ordem dos bloqueios e tratamento de falhas transacionais.
-- [ ] Validar os índices com as consultas implementadas.
+- [x] Definir o contrato temporal de criação, listagem e cancelamento da API.
+- [x] Validar a criação da extensão `btree_gist`.
+- [x] Revisar nomes das constraints existentes e ações referenciais NO ACTION.
+- [x] Definir isolamento, ordem dos bloqueios e tratamento de falhas transacionais de criação/cancelamento.
+- [x] Validar os índices e caminhos básicos de plano das consultas implementadas.
 - [x] Testar migrations em schemas PostgreSQL isolados e verificar sua reversão.
 - [x] Verificar a consistência entre o schema e o metadata do SQLAlchemy.
-- [ ] Implementar testes automatizados para R1 a R7.
-- [ ] Testar concorrência na criação de reservas, no limite por usuário e na desativação de salas.
-- [ ] Testar cancelamentos concorrentes e casos nos limites de horário.
+- [x] Implementar testes automatizados para R1 a R7.
+- [x] Testar concorrência na criação de reservas, no limite por usuário e na desativação de salas.
+- [x] Testar cancelamentos concorrentes e casos nos limites de horário.
 
 A aprovação da modelagem não representa aprovação automática de detalhes técnicos ainda pendentes.
 

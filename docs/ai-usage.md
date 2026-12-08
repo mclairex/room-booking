@@ -211,6 +211,74 @@ A inclusão de uma ferramenta nesta seção não significa que ela já tenha sid
 
 **Limitações e ambiente:** Porta temporária 15432 removida após os testes, devolvendo o serviço ao estado inicial sem porta publicada. Nenhuma alteração adicional de migration ou do isolamento transacional. Contagem e itens são lidos por consultas separadas, podendo refletir instantes diferentes sob escritas concorrentes. A API fornece as mensagens; uma futura interface poderá apresentá-las ou adaptá-las. Cancelamento, R6 e disponibilidade seguem pendentes. Sem commit ou push.
 
+### 08/12/2026 — Cancelamento de reservas e R6
+
+**Ferramenta:** Codex.
+
+**Categoria:** Implementação / Revisão / Testes / Documentação.
+
+**Objetivo e contribuição:** Implementação de `PATCH /reservations/{reservation_id}/cancel` para proprietário ou administrador, com antecedência mínima inclusiva de uma hora e auditoria persistida. Serviço com bloqueios na ordem solicitante → sala → reserva, releitura, referência temporal após espera, rollback e tratamento de falhas temporárias. Resposta de cancelamento específica com `cancelled_at` e `cancelled_by`, preservando o contrato de criação/listagem. Repetição autorizada preserva a auditoria original. Registro do contrato e trade-offs na ADR-018 e atualização do progresso das regras R1 a R7.
+
+**Arquivos afetados:** `backend/app/services/reservation.py`, `backend/app/routers/reservation.py`, `backend/app/schemas/reservation.py`, `backend/tests/test_reservation_api.py`, `backend/tests/test_reservation_concurrency.py`, `backend/tests/test_reservation_cancellation.py`, `README.md`, `docs/architecture.md`, `docs/database.md`, `docs/decisions.md`, `docs/tasks.md` e este registro.
+
+**Validação:** Execução direcionada com 95 testes aprovados. Após acrescentar os casos de cache e falha de gravação da auditoria, suíte completa com PostgreSQL em schemas isolados: **314 testes aprovados em 45,52 segundos**, incluindo 33 novos casos. Verificados os dois papéis, reserva alheia, sala inativa, horário passado/início/menos de uma hora, limite exato ±1 microssegundo, offsets, repetição sem sobrescrever auditoria, histórico, liberação de cota/intervalo, credenciais, IDs e OpenAPI. Testes com conexões independentes verificam canceladores simultâneos, cancelamento/criação nas duas ordens, prazo cruzado durante espera real, timeout, cache antigo e rollback sem auditoria parcial por violação de constraint. `git diff --check` sem erros de whitespace.
+
+**Limitações e ambiente:** Override temporário na porta 15432 removido após os testes, restaurando o serviço ao estado inicial sem porta publicada. Nenhuma nova migration ou aplicação de revisão ao schema de uso da API. Os limites operacionais de espera seguem a configuração do PostgreSQL; não foram provocados todos os SQLSTATE transitórios tratados. Disponibilidade e as revisões finais de qualidade/execução permanecem pendentes. Sem commit ou push.
+
+### 08/12/2026 — Resolução de conflitos de stash na branch dev
+
+**Ferramenta:** Codex.
+
+**Categoria:** Revisão / Resolução de conflitos / Testes / Documentação.
+
+**Objetivo e contribuição:** Resolução dos 11 arquivos em conflito após aplicação do stash de `main` (base `22181f3`) sobre `dev` ainda em `451db58`. Comparação por hashes comprovou que os cinco arquivos de código presentes no diretório de trabalho eram idênticos à versão do stash e preservavam o cancelamento. Esses arquivos foram apenas adicionados ao índice, sem sobrescrita. Recuperadas do commit 22181f3 sete dependências ausentes da criação/listagem: registro do router, isolamento, modelo, bloqueio de desativação, migration 0003 e testes de schemas/banco. A documentação completa do stash foi selecionada após comprovar que o lado dev correspondia ao HEAD anterior, sem alterações próprias adicionais. Incluído o teste de cancelamento que permanecia não rastreado.
+
+**Validação:** Código preparado no índice comparado com o stash sem diferenças nos arquivos de aplicação, testes de reservas recuperados e migration 0003. `git ls-files -u` vazio, ausência de marcadores de conflito e `git diff --cached --check` sem erros. Suíte completa no PostgreSQL: **314 testes aprovados em 44,30 segundos**.
+
+**Observações:** A revisão automática rejeitou a primeira tentativa de restauração em lote por risco de perda do cancelamento; a ação não foi executada. Após as verificações de equivalência, a resolução foi feita em grupos específicos, preservando o código atual. HEAD de dev e stash mantidos nos mesmos hashes; nenhuma branch foi movida, nenhum stash foi removido e nenhum commit ou push foi realizado. Override temporário de testes na porta 15432 removido ao final, preservando a configuração versionada e os dados.
+
+### 08/12/2026 — Resolução após sincronização de dev com main
+
+**Ferramenta:** Codex.
+
+**Categoria:** Resolução de conflitos / Revisão / Testes / Documentação.
+
+**Contribuição:** Após a desenvolvedora sincronizar `dev` com `origin/main` em `22181f3`, resolução dos 11 conflitos da reaplicação do stash. Preservadas a base já integrada de criação/listagem e as alterações de cancelamento, incluindo suas exceções específicas. Removidos os marcadores e duas repetições exatas dos registros de validação no backlog, comparando cada resultado com a versão completa preservada no stash. O teste de cancelamento já preparado no índice foi mantido.
+
+**Validação:** Suíte completa com PostgreSQL em schemas isolados: **314 testes aprovados em 49,54 segundos**. `git ls-files -u` vazio, ausência de marcadores e `git diff --cached --check` sem erros. O diff preparado corresponde ao cancelamento sobre a base de reservas já integrada.
+
+**Observações:** Nenhum commit, push, remoção de stash ou mudança de branch/HEAD foi realizado. Alterações preparadas no índice para revisão e commit da desenvolvedora. Porta temporária 15432 removida após os testes, preservando o estado anterior do serviço e os dados.
+
+### 08/12/2026 — Disponibilidade por sala e data
+
+**Ferramenta:** Codex.
+
+**Categoria:** Implementação / Revisão / Testes / Documentação.
+
+**Objetivo e contribuição:** Implementação de `GET /rooms/{room_id}/availability?date=AAAA-MM-DD` para usuários autenticados, com reservas ativas e status da sala lidos em um único snapshot. Cálculo de lacunas entre 07h e 20h locais, ignorando canceladas e preservando privacidade. Definição do retorno de salas inativas como status explícito e lista vazia, consulta de calendário sem recorte pelo relógio atual e intervalos em UTC. Validação da data com mensagem em português e exemplo. Conferidas e preservadas as mensagens amigáveis já existentes na criação de reservas, conforme comentário da desenvolvedora. Registro do contrato e trade-offs na ADR-019 e conclusão da Fase 06.
+
+**Arquivos afetados:** `backend/app/routers/room.py`, `backend/app/schemas/availability.py`, `backend/app/services/availability.py`, `backend/tests/test_availability.py`, `README.md`, `docs/tasks.md`, `docs/architecture.md`, `docs/database.md`, `docs/decisions.md` e este registro.
+
+**Validação:** Na primeira tentativa, os dez testes do cálculo passaram e a integração falhou na preparação por PostgreSQL indisponível, pois o Docker Desktop estava desligado. Após iniciar o Docker e o mapeamento temporário, os 35 testes iniciais passaram. Acrescentado ciclo HTTP completo de criação/cancelamento/desativação: suíte completa com **350 testes aprovados em 51,39 segundos**. Após substituir a verificação da forma da consulta por um teste comportamental de snapshot com alteração real em conexão independente, nova execução do arquivo final de disponibilidade: **36 testes aprovados em 5,08 segundos**. Cobertura de lacunas e limites, adjacência, recorte, períodos fora de ordem/sobrepostos, intervalos curtos, privacidade, canceladas, outras salas/dias, salas inativas, credenciais, IDs/datas extremos e inválidos, mensagens, UTC/fuso, snapshot concorrente e OpenAPI. `git diff --check` sem erros de whitespace.
+
+**Limitações e ambiente:** Nenhuma nova migration, dependência, cache ou bloqueio de escrita. A disponibilidade é informativa, sem garantia de manter um período livre até a criação. O Docker Desktop foi iniciado para os testes e permanece disponível; o mapeamento temporário na porta 15432 foi removido ao final, restaurando o serviço sem porta publicada e preservando o volume de dados. A revisão final de qualidade, documentação e execução do ambiente continua pendente. Sem commit ou push.
+
+### 08/12/2026 — Revisão final de qualidade, segurança e execução
+
+**Ferramenta:** Codex.
+
+**Categoria:** Revisão / Correções / Infraestrutura / Testes / Documentação.
+
+**Contribuição:** Revisão dos endpoints, schemas, autenticação, transações, histórico, integridade e execução após o commit 78babe8. Correção do eco de dados de entrada/contexto em 422, tradução de mensagens comuns e publicação do formato seguro no OpenAPI. Tratamento genérico de erros internos/banco, preservando status de negócio e cabeçalhos; middleware de contenção evita propagar mensagens inesperadas ao servidor. Validação de identificador JWT no limite INTEGER antes de consulta. Ocultação da URL em configurações, limites de conexão/bloqueio, testes permanentes de login e regressões de segurança. Adição da imagem/API ao Compose com usuário sem root, migrations na inicialização, health checks e portas configuráveis. URL compartilhada por API/Alembic com overrides de host/porta sem reconstruir credenciais. Atualizados README, arquitetura, banco, decisões 020/021 e backlog de revisão/entrega.
+
+**Arquivos afetados:** `.env.example`, `.gitignore`, `docker-compose.yml`, `backend/Dockerfile`, `backend/.dockerignore`, `backend/alembic/env.py`, `backend/app/main.py`, `backend/app/core/config.py`, `backend/app/core/security.py`, `backend/app/core/errors.py`, `backend/app/db/session.py`, routers de salas/reservas, `backend/app/schemas/error.py`, `backend/tests/test_api_errors.py`, `backend/tests/test_auth_schemas.py`, testes de configuração/segurança e README/documentos de arquitetura, banco, decisões e tarefas. O `.env` local recebeu apenas API_PORT=8001 e permanece ignorado pelo Git.
+
+**Validação:** 63 testes direcionados passaram inicialmente. Suíte completa com PostgreSQL: 380 aprovados em 48,97 segundos. Após fortalecer a contenção de falhas inesperadas, nova execução completa: **380 testes aprovados em 54,68 segundos**, incluindo 30 casos novos. `pip check` passou no host e na imagem construída a partir das dependências existentes. Build e inicialização pelo Compose concluídos; API/banco saudáveis, UID 10001, revisão 0003 (head), `alembic check` sem diferenças, READ COMMITTED, America/Fortaleza e lock_timeout de 5s confirmados no container. Revisadas três FKs NO ACTION e quatro índices de reservas; planos diagnósticos comprovaram caminhos indexados sem benchmark de carga. Histórico incremental revisado; somente .env.example entre arquivos de ambiente versionados; `git diff --check` sem erros.
+
+**Teste HTTP real:** Cadastro/login, criação de sala/reserva, listagem, disponibilidade, cancelamento, desativação e redação de erros verificados contra a API Docker. Criadas duas contas, sala e reserva temporárias com identificador UUID; removidos exclusivamente esses registros ao final e verificada a limpeza. Após a atualização final da imagem, revalidados raiz, Swagger, OpenAPI, validação redigida, JSON malformado e 404 em português. Nenhuma senha ou token real foi impresso nos resultados.
+
+**Efeitos e limitações:** Porta padrão do PostgreSQL 55439 voltou a estar disponível e foi restaurada sem override temporário. Como 8000 estava ocupada, o serviço existente foi preservado e a API local foi configurada em 8001. O backend aplicou as migrations existentes ao schema de uso da API, confirmado em 0003; nenhuma migration de versão foi criada ou reescrita. Dependências e versões existentes foram preservadas. API e banco permanecem em execução para a desenvolvedora. A revisão não representa pentest, auditoria externa de vulnerabilidades ou teste de carga. Replicação de APIs exige coordenação separada de migrations. O backend está preparado para revisão humana e commit; nenhum commit, push ou publicação foi realizado pela IA.
+
 ## 5. Modelo de registro
 
 ### DD/MM/AAAA — Título da atividade

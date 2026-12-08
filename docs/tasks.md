@@ -24,9 +24,9 @@ Prioridade: P0
 - [x] Consolidar a documentação de requisitos.
 - [x] Documentar a modelagem de dados aprovada em `docs/database.md`.
 - [x] Alinhar os modelos e o schema com os atributos aprovados.
-- [ ] Validar a arquitetura proposta.
-- [ ] Definir os contratos dos endpoints.
-- [ ] Definir as estratégias de concorrência.
+- [x] Validar a arquitetura proposta para o backend.
+- [x] Definir os contratos dos endpoints obrigatórios.
+- [x] Definir as estratégias de concorrência.
 
 ### Fase 02 — Configuração do ambiente
 
@@ -61,7 +61,7 @@ Prioridade: P0
 - [x] Documentar o endpoint de cadastro no OpenAPI/Swagger, incluindo respostas 201, 409 e 422.
 - [x] Implementar e executar testes de schemas de cadastro, hash, serviço e endpoint de cadastro.
 - [x] Implementar o schema de entrada do login (`UserLogin`), com verificações diretas de validação.
-- [ ] Criar testes automatizados permanentes para o schema de login.
+- [x] Criar testes automatizados permanentes para o schema de login.
 - [x] Implementar e testar a verificação de credenciais no serviço de autenticação.
 - [x] Implementar e documentar `POST /auth/login` com respostas 200, 401 e 422 e testes HTTP.
 - [x] Implementar autenticação.
@@ -72,7 +72,7 @@ Prioridade: P0
 - [x] Implementar a dependência de controle de papéis (`require_admin`), com testes.
 - [x] Definir e implementar o provisionamento de administradores por comando local, com testes.
 - [x] Impedir elevação indevida de privilégios pelo cadastro público e promoção automática no provisionamento.
-- [ ] Implementar testes de autenticação e autorização.
+- [x] Implementar testes de autenticação e autorização.
 
 Validação do cadastro: 29 testes passaram na execução conjunta de `test_auth_api.py`, `test_auth_service.py`, `test_security.py` e `test_user_schemas.py`. O schema de login foi verificado diretamente quanto à normalização do e-mail, preservação da senha, omissão da senha em `repr` e rejeição de entradas inválidas; essas verificações ainda não estão em um arquivo de testes. Login HTTP, JWT e autorização permanecem pendentes. O cadastro público rejeita o campo `role` e o serviço atribui `user`; a validação de permissões nas rotas ainda não foi implementada.
 
@@ -143,39 +143,45 @@ Prioridade: P0
 - [x] Implementar filtros administrativos.
 - [x] Implementar paginação.
 - [x] Aplicar e testar o escopo de acesso na listagem, inclusive no total da página.
-- [ ] Implementar cancelamento de reservas.
-- [ ] Implementar validação da antecedência de cancelamento.
-- [ ] Implementar controle de permissões.
-- [ ] Implementar testes das regras de negócio.
+- [x] Implementar cancelamento de reservas.
+- [x] Implementar validação da antecedência de cancelamento.
+- [x] Implementar controle de permissões.
+- [x] Implementar testes das regras de negócio.
 
 Validação da criação de reservas: `POST /reservations` cria reservas do usuário autenticado, incluindo administradores, com validações temporais, conflito de agenda, limite de três futuras e rejeição de salas inativas. A revisão 0003 adiciona exclusion constraint GiST e índice parcial. Os serviços usam READ COMMITTED, bloqueios usuário → sala e relógio do banco após a espera. A suíte completa totalizou 243 testes aprovados, incluindo 52 novos casos e oito testes de concorrência/bloqueios com conexões PostgreSQL independentes. O teste de timeout é real; os demais SQLSTATE transitórios são tratados, mas não foram todos provocados. Listagem, cancelamento, R6 e disponibilidade seguem pendentes. A migration foi validada em schemas isolados, sem atualizar a revisão do schema de uso da aplicação.
 
 Validação da listagem de reservas: `GET /reservations` retorna página com `items`, `total`, `page` e `page_size`, ordenada por início e ID. Usuários comuns veem apenas suas reservas; administradores consultam todas e combinam filtros por sala, usuário e datas inclusivas no fuso de negócio. Os filtros selecionam reservas que intersectam o período. As mensagens de data da criação agora orientam o preenchimento em português, com exemplo e tratamento específico para fuso ausente. A suíte completa totalizou 281 testes aprovados, incluindo 38 novos casos de mensagens HTTP, privacidade, filtros, paginação, limites temporais e mudança de papel com o mesmo token. Nenhuma migration adicional. Cancelamento, R6 e disponibilidade permanecem pendentes.
 
+Validação do cancelamento: `PATCH /reservations/{reservation_id}/cancel` preserva o registro, valida proprietário ou papel administrativo e exige pelo menos uma hora de antecedência após adquirir bloqueios na ordem solicitante → sala → reserva. A auditoria é persistida junto ao status e preservada em repetições autorizadas. A suíte completa totalizou 314 testes aprovados, incluindo 33 novos casos de HTTP, limite exato, offsets, concorrência, timeout, cache e rollback. Não há nova migration. A Fase 05 está concluída; a Fase 06 e as revisões finais de qualidade/execução permanecem pendentes.
+
 ### Fase 06 — Disponibilidade
 
 Prioridade: P1
 
-- [ ] Definir o contrato do endpoint.
-- [ ] Consultar reservas ativas por sala e data.
-- [ ] Calcular os intervalos livres.
-- [ ] Tratar salas inativas.
-- [ ] Implementar o endpoint de disponibilidade.
-- [ ] Implementar testes de disponibilidade.
+- [x] Definir o contrato do endpoint.
+- [x] Consultar reservas ativas por sala e data.
+- [x] Calcular os intervalos livres.
+- [x] Tratar salas inativas.
+- [x] Implementar o endpoint de disponibilidade.
+- [x] Implementar testes de disponibilidade.
+
+Validação da disponibilidade: `GET /rooms/{room_id}/availability?date=AAAA-MM-DD` exige autenticação e retorna os intervalos livres entre 07h e 20h locais, com status administrativo e instantes em UTC. Uma única consulta mantém status e ocupação no mesmo snapshot. Considera reservas ativas de todos os usuários, sem expor seus dados; salas inativas retornam lista vazia. A suíte completa passou com 350 testes; após fortalecer o teste de consistência concorrente, os 36 testes finais de disponibilidade também passaram. Sem novas migrations ou dependências. As funcionalidades obrigatórias estão implementadas; a revisão final de qualidade, documentação e execução permanece pendente.
 
 ### Fase 07 — Qualidade e segurança
 
 Prioridade: P0
 
-- [ ] Revisar validações dos endpoints.
-- [ ] Padronizar respostas de erro.
-- [ ] Revisar códigos HTTP.
-- [ ] Revisar autenticação e autorização.
-- [ ] Revisar integridade referencial.
-- [ ] Revisar o controle de concorrência.
-- [ ] Validar os testes automatizados.
-- [ ] Revisar exposição de informações sensíveis.
+- [x] Revisar validações dos endpoints.
+- [x] Padronizar respostas de erro.
+- [x] Revisar códigos HTTP.
+- [x] Revisar autenticação e autorização.
+- [x] Revisar integridade referencial.
+- [x] Revisar o controle de concorrência.
+- [x] Validar os testes automatizados.
+- [x] Revisar exposição de informações sensíveis.
 - [x] Validar execução e reversão das migrations em schemas PostgreSQL isolados.
+
+Revisão final: corrigido o eco de entradas/contexto em respostas 422, com mensagens em português e preservação de `detail`, status e cabeçalhos. JWT rejeita identificadores fora do INTEGER antes de consultar o banco. URL de conexão omitida de repr/dump e prazos operacionais validados. Incluídos testes permanentes do login e regressões de sigilo/erros. A suíte completa final totalizou **380 testes aprovados em 54,68 segundos**; `pip check` passou no host e no container. Revisadas três FKs NO ACTION e caminhos de índices para as consultas, sem benchmark de carga. Confirmados os protocolos de concorrência existentes. A revisão cobre o backend local do desafio, sem auditoria externa de dependências ou teste de invasão.
 
 ### Fase 08 — Funcionalidades complementares
 
@@ -197,17 +203,19 @@ Prioridade: P2/P3
 
 Prioridade: P0
 
-- [ ] Revisar a documentação dos endpoints.
-- [ ] Elaborar instruções de execução.
-- [ ] Elaborar instruções de execução dos testes.
-- [ ] Consolidar as decisões arquiteturais.
-- [ ] Documentar a estratégia de concorrência.
-- [ ] Documentar limitações e trade-offs.
-- [ ] Consolidar o registro de utilização de IA.
-- [ ] Validar a execução por Docker Compose.
-- [ ] Revisar o histórico de commits.
-- [ ] Revisar o README.
-- [ ] Preparar a entrega final.
+- [x] Revisar a documentação dos endpoints.
+- [x] Elaborar instruções de execução.
+- [x] Elaborar instruções de execução dos testes.
+- [x] Consolidar as decisões arquiteturais.
+- [x] Documentar a estratégia de concorrência.
+- [x] Documentar limitações e trade-offs.
+- [x] Consolidar o registro das contribuições de IA documentadas.
+- [x] Validar a execução por Docker Compose.
+- [x] Revisar o histórico de commits.
+- [x] Revisar o README.
+- [x] Preparar os artefatos técnicos da entrega do backend.
+
+Execução final validada com PostgreSQL em 127.0.0.1:55439 e API em 127.0.0.1:8001, pois a porta 8000 pertence a outro serviço preservado. O `.env` local recebeu somente API_PORT=8001. API e banco saudáveis; imagem sem segredos e processo UID 10001. Inicialização aplicou a revisão existente 0003; `alembic current/check` confirmou head e ausência de diferenças. O teste HTTP real percorreu cadastro, login, sala, reserva, listagem, disponibilidade, cancelamento e desativação; os registros de UUID temporário foram removidos. Nova verificação na imagem final confirmou redação de erros e OpenAPI. Histórico incremental revisado sem reescrita. Nenhum commit ou push realizado pela IA nesta revisão; a desenvolvedora mantém a revisão humana e a publicação da entrega.
 
 ## 4. Rastreabilidade das regras de negócio
 
@@ -218,7 +226,7 @@ Prioridade: P0
 | R3 — Duração da reserva | CHECK e schema HTTP implementados | Limites de 30 minutos e 4 horas e valores inválidos |
 | R4 — Horário de funcionamento | Validação no fuso America/Fortaleza | Limites 07:00/20:00, mesmo dia e offsets equivalentes |
 | R5 — Limite de reservas | Bloqueio de usuário antes da contagem | Limite por papel, exclusões da contagem e duas criações simultâneas em salas diferentes |
-| R6 — Antecedência de cancelamento | Pendente | Pendente |
+| R6 — Antecedência de cancelamento | Autorização e relógio do banco após bloqueios, mínimo inclusivo de uma hora | Limite exato ±1 microssegundo, ambos os papéis, espera real, repetições e auditoria |
 | R7 — Sala inativa | Bloqueio e releitura da sala em criação/desativação | Rejeição HTTP, cache antigo e concorrência nas duas ordens |
 
 ## 5. Critérios de conclusão

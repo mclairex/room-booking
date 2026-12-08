@@ -17,6 +17,7 @@ from app.services.reservation import (
     ReservationConflictError,
     ReservationPeriodError,
     ReservationTemporarilyUnavailableError,
+    cancel_reservation,
     create_reservation,
 )
 from app.services.room import deactivate_room
@@ -235,3 +236,158 @@ def test_lock_timeout_rolls_back_and_is_reported_as_temporary(concurrency_contex
             create_reservation(waiting, users[0], data(rooms[0]))
         assert waiting.in_transaction() is False
         assert waiting.scalar(select(func.count()).select_from(Reservation)) == 0
+
+
+def test_concurrent_cancellations_keep_first_audit_record(concurrency_context):
+    engine, observer, users, rooms = concurrency_context
+    with Session(engine) as session:
+        session.get(User, users[1]).role = "admin"
+        row = Reservation(user_id=users[0], **data(rooms[0]).model_dump())
+        session.add(row)
+        session.commit()
+        reservation_id = row.id
+
+    first, second = run_contended_pair(
+        engine, observer,
+        lambda session: cancel_reservation(session, users[0], reservation_id),
+        lambda session: cancel_reservation(session, users[1], reservation_id),
+    )
+    assert first == second == ("ok", reservation_id)
+    with Session(engine) as session:
+        row = session.get(Reservation, reservation_id)
+        assert row.status == "cancelled"
+        assert row.cancelled_by == users[0]
+        assert row.cancelled_at is not None
+        assert session.scalar(select(func.count()).select_from(Reservation)) == 1
+
+
+@pytest.mark.parametrize("cancellation_first", [True, False])
+def test_cancellation_and_creation_follow_same_lock_order(concurrency_context, cancellation_first):
+    engine, observer, users, rooms = concurrency_context
+    request = data(rooms[0])
+    with Session(engine) as session:
+        session.get(User, users[1]).role = "admin"
+        row = Reservation(user_id=users[0], **request.model_dump())
+        session.add(row)
+        session.commit()
+        reservation_id = row.id
+    cancel = lambda session: cancel_reservation(session, users[1], reservation_id)
+    reserve = lambda session: create_reservation(
+        session, users[0], request if cancellation_first else data(rooms[0], 2)
+    )
+    first, second = run_contended_pair(
+        engine, observer, cancel if cancellation_first else reserve,
+        reserve if cancellation_first else cancel,
+    )
+    assert first[0] == second[0] == "ok"
+    with Session(engine) as session:
+        assert session.get(Reservation, reservation_id).status == "cancelled"
+        assert session.scalar(select(func.count()).select_from(Reservation)) == 2
+        assert session.scalar(select(func.count()).select_from(Reservation).where(Reservation.status == "active")) == 1
+
+
+def test_waiting_cancellation_rechecks_one_hour_deadline(concurrency_context):
+    engine, observer, users, rooms = concurrency_context
+    with Session(engine) as session:
+        row = Reservation(user_id=users[0], **data(rooms[0]).model_dump())
+        session.add(row)
+        session.commit()
+        reservation_id = row.id
+    waiting = Event()
+    pid_holder = []
+    with Session(engine) as blocker:
+        blocker.scalar(select(User).where(User.id == users[0]).with_for_update())
+        now = blocker.scalar(select(func.clock_timestamp()))
+        deadline = now + timedelta(milliseconds=500)
+        row = blocker.get(Reservation, reservation_id)
+        row.start_at = deadline + timedelta(hours=1)
+        row.end_at = row.start_at + timedelta(hours=1)
+        blocker.flush()
+
+        def cancel():
+            with Session(engine) as session:
+                pid_holder.append(session.scalar(select(func.pg_backend_pid())))
+                session.commit()
+                waiting.set()
+                with pytest.raises(ReservationConflictError, match="uma hora"):
+                    cancel_reservation(session, users[0], reservation_id)
+                assert session.in_transaction() is False
+
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            future = pool.submit(cancel)
+            try:
+                assert waiting.wait(5)
+                wait_until_blocked(observer, pid_holder[0])
+                timeout = monotonic() + 5
+                while observer.scalar(select(func.clock_timestamp())) <= deadline:
+                    assert monotonic() < timeout
+                    Event().wait(0.01)
+            finally:
+                blocker.commit()
+            future.result(timeout=10)
+    with Session(engine) as session:
+        row = session.get(Reservation, reservation_id)
+        assert row.status == "active"
+        assert row.cancelled_at is None
+        assert row.cancelled_by is None
+
+
+def test_cancellation_timeout_rolls_back_and_session_recovers(concurrency_context):
+    engine, _, users, rooms = concurrency_context
+    with Session(engine) as session:
+        row = Reservation(user_id=users[0], **data(rooms[0]).model_dump())
+        session.add(row)
+        session.commit()
+        reservation_id = row.id
+    with Session(engine) as blocker, Session(engine) as waiting:
+        blocker.scalar(select(Room).where(Room.id == rooms[0]).with_for_update())
+        waiting.execute(text("SET LOCAL lock_timeout = '100ms'"))
+        with pytest.raises(ReservationTemporarilyUnavailableError):
+            cancel_reservation(waiting, users[0], reservation_id)
+        assert waiting.in_transaction() is False
+        assert waiting.get(Reservation, reservation_id).status == "active"
+        blocker.rollback()
+        assert cancel_reservation(waiting, users[0], reservation_id).status == "cancelled"
+
+
+def test_cancellation_refreshes_cached_status_and_preserves_audit(concurrency_context):
+    engine, _, users, rooms = concurrency_context
+    with Session(engine) as session:
+        row = Reservation(user_id=users[0], **data(rooms[0]).model_dump())
+        session.add(row)
+        session.commit()
+        reservation_id = row.id
+    with Session(engine) as stale, Session(engine) as writer:
+        cached = stale.get(Reservation, reservation_id)
+        assert cached.status == "active"
+        original = cancel_reservation(writer, users[0], reservation_id)
+        original_time = original.cancelled_at
+        result = cancel_reservation(stale, users[0], reservation_id)
+        assert result.cancelled_at == original_time
+        assert result.cancelled_by == users[0]
+
+
+def test_cancellation_database_failure_does_not_persist_partial_audit(concurrency_context):
+    engine, _, users, rooms = concurrency_context
+    with Session(engine) as session:
+        row = Reservation(user_id=users[0], **data(rooms[0]).model_dump())
+        session.add(row)
+        session.commit()
+        reservation_id = row.id
+
+        def invalidate_audit(session, flush_context, instances):
+            for changed in session.dirty:
+                if isinstance(changed, Reservation):
+                    changed.cancelled_by = None
+
+        # Força uma violação real da constraint durante a gravação do cancelamento.
+        event.listen(session, "before_flush", invalidate_audit, once=True)
+        with pytest.raises(IntegrityError) as error:
+            cancel_reservation(session, users[0], reservation_id)
+        assert error.value.orig.diag.constraint_name == "ck_reservations_cancellation"
+        assert session.in_transaction() is False
+        persisted = session.get(Reservation, reservation_id)
+        assert persisted.status == "active"
+        assert persisted.cancelled_at is None
+        assert persisted.cancelled_by is None
+        assert cancel_reservation(session, users[0], reservation_id).status == "cancelled"

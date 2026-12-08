@@ -142,6 +142,12 @@ Responsável pelas configurações e mecanismos compartilhados da aplicação, i
 
 Uma camada de repositories poderá ser introduzida caso exista uma necessidade concreta de isolamento ou reutilização das operações de persistência.
 
+### 4.7. Execução e configuração
+
+O Compose executa PostgreSQL e backend. A API aguarda o banco saudável, aplica as migrations versionadas e inicia Uvicorn sem reload, como usuário de sistema sem root. O build não copia `.env` ou ambiente virtual. Portas externas são configuradas por `POSTGRES_PORT` e `API_PORT`; a rede interna usa `db:5432`. Configuração de API e Alembic compartilha o objeto URL do SQLAlchemy, com overrides opcionais de host/porta que preservam as credenciais. A inicialização automática de migrations atende a uma única instância; réplicas exigem coordenação separada.
+
+O prazo padrão de conexão é 5 segundos; a aplicação usa lock_timeout de 5000 ms, ambos configuráveis. Essas opções limitam a espera por recursos e não alteram regras de negócio nem introduzem repetição automática. Detalhes e limites estão nas ADRs 020 e 021.
+
 ## 5. Modelagem de dados
 
 O sistema possuirá inicialmente três entidades principais:
@@ -177,6 +183,10 @@ A aplicação deverá:
 - Proteger credenciais por meio de variáveis de ambiente.
 - Impedir a exposição de senhas e hashes nas respostas da API.
 
+### 6.1. Tratamento de erros HTTP
+
+O tratamento transversal preserva `detail` textual nos erros de negócio e retorna validações como uma lista de `loc`, `msg` e `type`, sem ecoar entradas ou contexto interno. Mensagens comuns são em português e os cabeçalhos de autenticação/método são preservados. Handlers de persistência retornam 503 operacional ou 500 genérico; um middleware contém falhas inesperadas antes de propagá-las ao servidor. O OpenAPI publica os schemas correspondentes. A URL do banco e a chave JWT são ocultadas da representação/serialização normal de configurações. Os controles de autorização continuam nos endpoints/dependências e serviços existentes.
+
 ## 7. Concorrência e integridade
 
 A aplicação deverá garantir que reservas simultâneas não produzam conflitos de horários.
@@ -187,7 +197,7 @@ Também deverão ser consideradas condições de corrida relacionadas ao limite 
 
 A solução definitiva deverá ser registrada em `docs/decisions.md`.
 
-As estratégias estão detalhadas em [database.md](database.md) e na ADR-016. A criação de reservas usa READ COMMITTED, bloqueia usuário e sala nessa ordem, valida o estado após o bloqueio e confirma a escrita na mesma transação. A desativação também bloqueia e relê a sala. A migration `0003` adiciona a exclusion constraint contra sobreposição e o índice parcial para a contagem de reservas futuras. A referência temporal usa `clock_timestamp()` após as esperas. Cancelamento e sua regra R6 permanecem pendentes.
+As estratégias estão detalhadas em [database.md](database.md) e nas ADRs 016, 018 e 019. A criação de reservas usa READ COMMITTED, bloqueia usuário e sala nessa ordem, valida o estado após o bloqueio e confirma a escrita na mesma transação. A desativação também bloqueia e relê a sala. O cancelamento bloqueia solicitante, sala e reserva nessa ordem, verifica autorização e antecedência mínima e preserva a auditoria em uma única transação. A migration `0003` adiciona a exclusion constraint contra sobreposição e o índice parcial para a contagem de reservas futuras. A referência temporal usa `clock_timestamp()` após as esperas. R1 a R7 possuem implementação e testes. A disponibilidade consulta status e reservas ativas em um único snapshot, calcula lacunas no horário de funcionamento e não reserva ou bloqueia os períodos mostrados.
 
 ## 8. Estratégia de testes
 

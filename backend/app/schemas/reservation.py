@@ -76,6 +76,15 @@ class ReservationResponse(BaseModel):
         return value.astimezone(timezone.utc)
 
 
+class ReservationCancellationResponse(ReservationResponse):
+    cancelled_at: AwareDatetime
+    cancelled_by: int
+
+    @field_serializer("cancelled_at")
+    def serialize_cancellation_utc(self, value: datetime) -> datetime:
+        return value.astimezone(timezone.utc)
+
+
 class ReservationListQuery(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

@@ -1,5 +1,6 @@
 import pytest
 from pydantic import ValidationError
+from sqlalchemy.engine import URL
 
 from app.core.config import Settings
 
@@ -64,3 +65,29 @@ def test_access_token_expiration_can_be_configured(settings_data):
     )
 
     assert settings.access_token_expire_minutes == 15
+
+
+def test_database_credentials_are_hidden_and_container_override_preserves_password(settings_data):
+    original = URL.create(
+        "postgresql+psycopg", username="test", password="p@ss:/%word",
+        host="localhost", port=55439, database="testdb",
+    )
+    settings_data["database_url"] = original.render_as_string(hide_password=False)
+    settings = Settings(_env_file=None, **settings_data, database_host="db", database_port=5432)
+    assert settings.database_connection_url.host == "db"
+    assert settings.database_connection_url.port == 5432
+    assert settings.database_connection_url.password == original.password
+    assert settings.database_url == settings_data["database_url"]
+    assert settings_data["database_url"] not in repr(settings)
+    assert settings_data["database_url"] not in settings.model_dump_json()
+    assert "database_url" not in settings.model_dump()
+
+
+@pytest.mark.parametrize("field,value", [
+    ("database_port", 0), ("database_port", 65536),
+    ("database_connect_timeout_seconds", 0), ("database_connect_timeout_seconds", 61),
+    ("database_lock_timeout_ms", 0), ("database_lock_timeout_ms", 60001),
+])
+def test_rejects_invalid_database_runtime_settings(settings_data, field, value):
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, **settings_data, **{field: value})

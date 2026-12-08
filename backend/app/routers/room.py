@@ -1,12 +1,15 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_user, require_admin
 from app.db.session import get_db
 from app.models.room import Room
+from app.schemas.availability import AvailabilityQuery, AvailabilityResponse
+from app.schemas.error import ValidationErrorResponse
 from app.schemas.room import RoomCreate, RoomResponse
+from app.services.availability import get_room_availability
 from app.services.room import (
     RoomNotFoundError,
     create_room,
@@ -17,6 +20,38 @@ from app.services.room import (
 
 
 router = APIRouter(prefix="/rooms", tags=["Salas"])
+
+
+@router.get(
+    "/{room_id}/availability",
+    summary="Consultar disponibilidade da sala",
+    description=(
+        "Consulta os intervalos livres entre 07:00 e 20:00 da data informada, "
+        "no fuso America/Fortaleza. Informe date no formato AAAA-MM-DD. "
+        "Acesso para usuários e administradores autenticados. "
+        "Considera somente reservas ativas; não expõe dados de seus responsáveis. "
+        "Salas inativas retornam is_active=false e lista vazia. "
+        "O resultado representa o dia inteiro, inclusive em consultas de datas passadas, "
+        "e os intervalos são serializados em UTC. Não garante uma reserva futura."
+    ),
+    response_model=AvailabilityResponse,
+    dependencies=[Depends(get_current_user)],
+    responses={
+        200: {"description": "Disponibilidade da sala na data consultada."},
+        401: {"description": "Credenciais de autenticação ausentes ou inválidas."},
+        404: {"description": "Sala não encontrada."},
+        422: {"model": ValidationErrorResponse, "description": "Identificador ou data inválidos."},
+    },
+)
+def read_room_availability(
+    room_id: Annotated[int, Path(gt=0, le=2_147_483_647)],
+    query: Annotated[AvailabilityQuery, Query()],
+    db: Session = Depends(get_db),
+) -> AvailabilityResponse:
+    try:
+        return get_room_availability(db, room_id, query.date)
+    except RoomNotFoundError:
+        raise HTTPException(status_code=404, detail="Sala não encontrada.") from None
 
 
 @router.get(

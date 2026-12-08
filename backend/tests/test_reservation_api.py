@@ -367,3 +367,152 @@ def test_list_uses_current_role_after_admin_is_demoted(reservation_context, list
     assert response.json()["total"] == 2
     assert all(item["user_id"] == users[1] for item in response.json()["items"])
     assert client.get("/reservations", params={"room_id": rooms[0]}, headers=auth).status_code == 403
+
+
+@pytest.fixture
+def cancellable_reservation(reservation_context):
+    _, connection, users, rooms = reservation_context
+    with Session(connection) as session:
+        row = Reservation(
+            user_id=users[0], **ReservationCreate(**payload(rooms[0])).model_dump()
+        )
+        session.add(row)
+        session.commit()
+        return row.id
+
+
+@pytest.mark.parametrize("actor_index", [0, 1])
+def test_owner_or_admin_can_cancel_and_preserve_history(
+    reservation_context, cancellable_reservation, actor_index
+):
+    client, connection, users, _ = reservation_context
+    with Session(connection) as session:
+        row = session.get(Reservation, cancellable_reservation)
+        before = {key: getattr(row, key) for key in ("id", "user_id", "room_id", "start_at", "end_at", "created_at")}
+        earliest = session.scalar(select(func.clock_timestamp()))
+
+    response = client.patch(
+        f"/reservations/{cancellable_reservation}/cancel", headers=headers(users[actor_index])
+    )
+
+    assert response.status_code == 200
+    result = response.json()
+    assert set(result) == {*before, "status", "cancelled_at", "cancelled_by"}
+    assert result["status"] == "cancelled"
+    assert result["cancelled_by"] == users[actor_index]
+    assert result["cancelled_at"].endswith("Z")
+    with Session(connection) as session:
+        row = session.get(Reservation, cancellable_reservation)
+        assert row.status == "cancelled"
+        assert row.cancelled_by == users[actor_index]
+        assert earliest <= row.cancelled_at <= session.scalar(select(func.clock_timestamp()))
+        assert all(getattr(row, key) == value for key, value in before.items())
+        assert session.scalar(select(func.count()).select_from(Reservation)) == 1
+
+    # Outra pessoa autorizada não substitui o responsável ou o instante originais.
+    repeated = client.patch(
+        f"/reservations/{cancellable_reservation}/cancel", headers=headers(users[1 - actor_index])
+    )
+    assert repeated.status_code == 200
+    assert repeated.json() == result
+    own_list = client.get("/reservations", headers=headers(users[0])).json()
+    assert own_list["items"][0]["status"] == "cancelled"
+
+
+@pytest.mark.parametrize("actor_index", [0, 1])
+@pytest.mark.parametrize("minutes", [59, 0, -60])
+def test_cancellation_deadline_applies_to_owner_and_admin(
+    reservation_context, cancellable_reservation, actor_index, minutes
+):
+    client, connection, users, _ = reservation_context
+    with Session(connection) as session:
+        row = session.get(Reservation, cancellable_reservation)
+        row.start_at = session.scalar(select(func.clock_timestamp())) + timedelta(minutes=minutes)
+        row.end_at = row.start_at + timedelta(hours=1)
+        session.commit()
+    response = client.patch(
+        f"/reservations/{cancellable_reservation}/cancel", headers=headers(users[actor_index])
+    )
+    assert response.status_code == 409
+    assert "uma hora" in response.json()["detail"]
+    with Session(connection) as session:
+        row = session.get(Reservation, cancellable_reservation)
+        assert row.status == "active"
+        assert row.cancelled_at is None
+        assert row.cancelled_by is None
+
+
+def test_user_cannot_cancel_another_users_reservation_even_if_already_cancelled(
+    reservation_context, cancellable_reservation
+):
+    client, connection, users, _ = reservation_context
+    with Session(connection) as session:
+        session.get(User, users[1]).role = "user"
+        session.commit()
+    auth = headers(users[1])
+    assert client.patch(f"/reservations/{cancellable_reservation}/cancel", headers=auth).status_code == 403
+    assert client.patch(f"/reservations/{cancellable_reservation}/cancel", headers=headers(users[0])).status_code == 200
+    assert client.patch(f"/reservations/{cancellable_reservation}/cancel", headers=auth).status_code == 403
+
+
+@pytest.mark.parametrize("auth", [{}, {"Authorization": "Bearer invalid"}])
+def test_cancellation_requires_authentication(reservation_context, cancellable_reservation, auth):
+    client, connection, _, _ = reservation_context
+    response = client.patch(f"/reservations/{cancellable_reservation}/cancel", headers=auth)
+    assert response.status_code == 401
+    assert response.headers["WWW-Authenticate"] == "Bearer"
+    with Session(connection) as session:
+        assert session.get(Reservation, cancellable_reservation).status == "active"
+
+
+@pytest.mark.parametrize("reservation_id,code", [(123, 404), (0, 422), (-1, 422), (2147483648, 422), ("invalid", 422)])
+def test_cancellation_rejects_missing_or_invalid_id(reservation_context, reservation_id, code):
+    client, _, users, _ = reservation_context
+    assert client.patch(f"/reservations/{reservation_id}/cancel", headers=headers(users[0])).status_code == code
+
+
+def test_inactive_room_does_not_prevent_cancellation(reservation_context, cancellable_reservation):
+    client, connection, users, rooms = reservation_context
+    with Session(connection) as session:
+        session.get(Room, rooms[0]).is_active = False
+        session.commit()
+    assert client.patch(f"/reservations/{cancellable_reservation}/cancel", headers=headers(users[0])).status_code == 200
+
+
+def test_repeated_cancellation_after_start_preserves_original_audit(reservation_context, cancellable_reservation):
+    client, connection, users, _ = reservation_context
+    with Session(connection) as session:
+        row = session.get(Reservation, cancellable_reservation)
+        row.start_at = datetime.now(timezone.utc) - timedelta(hours=1)
+        row.end_at = row.start_at + timedelta(hours=1)
+        row.status = "cancelled"
+        row.cancelled_at = row.start_at - timedelta(hours=2)
+        row.cancelled_by = users[1]
+        session.commit()
+        original_time = row.cancelled_at
+    response = client.patch(f"/reservations/{cancellable_reservation}/cancel", headers=headers(users[0]))
+    assert response.status_code == 200
+    assert response.json()["cancelled_by"] == users[1]
+    assert datetime.fromisoformat(response.json()["cancelled_at"]) == original_time
+
+
+def test_cancellation_releases_quota_and_interval(reservation_context):
+    client, _, users, rooms = reservation_context
+    auth = headers(users[0])
+    first = client.post("/reservations", json=payload(rooms[0], 1), headers=auth).json()
+    for day in (2, 3):
+        assert client.post("/reservations", json=payload(rooms[0], day), headers=auth).status_code == 201
+    assert client.patch(f"/reservations/{first['id']}/cancel", headers=auth).status_code == 200
+    replacement = client.post("/reservations", json=payload(rooms[0], 1), headers=auth)
+    assert replacement.status_code == 201
+    assert replacement.json()["id"] != first["id"]
+    assert client.get("/reservations", headers=auth).json()["total"] == 4
+
+
+def test_cancellation_openapi_documents_contract():
+    operation = app.openapi()["paths"]["/reservations/{reservation_id}/cancel"]["patch"]
+    assert {"200", "401", "403", "404", "409", "422", "503"} <= set(operation["responses"])
+    assert operation["security"] == [{"HTTPBearer": []}]
+    assert "requestBody" not in operation
+    schema = operation["responses"]["200"]["content"]["application/json"]["schema"]
+    assert schema == {"$ref": "#/components/schemas/ReservationCancellationResponse"}
