@@ -326,6 +326,32 @@ O comando não expõe uma rota pública de criação de administradores, dispens
 
 É necessário acesso confiável ao ambiente para executar o comando. O comando cria contas novas; não implementa promoção, rebaixamento ou troca de senhas. Nome e e-mail podem aparecer no histórico de comandos, mas a senha não é aceita como argumento. O código de saída é 0 no sucesso e 1 nas falhas tratadas; erros de uso dos argumentos seguem o comportamento do argparse. Não foi criado um administrador no banco de uso da aplicação nesta implementação.
 
+## ADR-012 — Transação do serviço de cadastro de salas
+
+**Status:** Implementada para o cadastro de salas; não define a estratégia de concorrência de reservas.
+
+### Contexto
+
+O SQLAlchemy inicia uma transação automaticamente na consulta do usuário feita pela autenticação. O futuro endpoint administrativo compartilhará essa sessão com o serviço. Executar outro `Session.begin()` nessa situação causa erro de transação já iniciada.
+
+### Decisão
+
+O serviço `create_room` adiciona a sala, confirma a transação com `commit` e executa `rollback` quando a persistência lança `SQLAlchemyError`, propagando o erro. Após o commit, `refresh` carrega os atributos do banco. O estado ativo utiliza os defaults existentes, sem receber `is_active` na entrada.
+
+### Justificativa
+
+Funciona tanto em uma sessão nova quanto após a leitura de autenticação, mantendo a conclusão da escrita na camada de serviços. Reutiliza a sessão já existente sem alterar a autenticação, introduzir sessões extras ou criar uma abstração de unidade de trabalho.
+
+### Alternativas consideradas
+
+- `with db.begin()`: conflita com a transação já aberta pela autenticação.
+- `begin_nested()`: cria um savepoint, mas não confirma a transação externa.
+- Confirmar a transação no router: desloca para a camada HTTP uma responsabilidade atribuída aos serviços.
+
+### Trade-offs
+
+O commit confirma toda a transação da sessão; o chamador não deve acumular escritas não relacionadas antes de chamar este serviço. A função não deve ser composta como etapa intermediária de uma transação maior. `refresh` após o commit inicia uma nova leitura; eventual falha dessa leitura não desfaz a gravação já confirmada. Operações futuras de reservas exigirão limites transacionais e protocolos de bloqueio próprios, ainda pendentes.
+
 ## Decisões pendentes
 
 - Estratégia definitiva de controle de concorrência.

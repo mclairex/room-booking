@@ -26,7 +26,7 @@ O projeto utiliza uma estrutura Monorepo, mantendo backend, frontend e documenta
 
 ## Status
 
-Projeto em desenvolvimento. A aplicação inicial, os modelos e as migrations do schema principal estão disponíveis. O cadastro com Argon2id, o login HTTP, as funções de geração e validação de JWT, a identificação do usuário em rotas protegidas, a dependência de autorização administrativa e o comando de provisionamento de administradores estão implementados. Os serviços de salas e reservas permanecem pendentes. A dependência administrativa será aplicada às futuras operações de salas.
+Projeto em desenvolvimento. A aplicação inicial, os modelos e as migrations do schema principal estão disponíveis. O cadastro com Argon2id, o login HTTP, as funções de geração e validação de JWT, a identificação do usuário em rotas protegidas, a dependência de autorização administrativa e o comando de provisionamento de administradores estão implementados. O cadastro de salas está disponível em `POST /rooms`, restrito a administradores. Edição, listagem, desativação de salas e serviços de reservas permanecem pendentes.
 
 ## Execução local — Windows / PowerShell
 
@@ -71,6 +71,21 @@ Com o banco configurado e as migrations aplicadas, execute em `backend/`:
 ```
 
 O comando solicita e confirma a senha sem exibi-la no terminal e armazena somente o hash Argon2id. Não informe a senha como argumento. Se o terminal não suportar entrada oculta, a operação é cancelada. O nome e o e-mail seguem a validação do cadastro, e a senha deve ter pelo menos oito caracteres. Escolha um e-mail ainda não cadastrado: o comando rejeita duplicatas e não promove nem altera contas existentes. Ele retorna código 0 no sucesso e 1 nas falhas tratadas. Use as credenciais criadas no endpoint normal de login. O cadastro público continua criando apenas usuários com papel `user`.
+
+## Cadastro de salas
+
+No Swagger (`/docs`), autentique-se com uma conta administrativa em `POST /auth/login` e cole o token em **Authorize**. No grupo **Salas**, execute `POST /rooms` com:
+
+```json
+{
+  "name": "Sala de reunião",
+  "number": "001",
+  "capacity": 8,
+  "location": "Primeiro andar"
+}
+```
+
+O número é opcional e não precisa ser único. A sala é criada ativa; não envie `is_active` no cadastro. A API retorna 201 com os dados da sala, 401 para credenciais ausentes ou inválidas, 403 para usuários comuns e 422 para entradas inválidas. Os schemas de entrada e saída e as respostas estão documentados no Swagger.
 
 ## Testes
 

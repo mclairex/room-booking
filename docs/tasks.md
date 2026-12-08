@@ -100,7 +100,10 @@ Prioridade: P1
 - [x] Criar a migration de salas.
 - [x] Definir o contrato inicial de `POST /rooms`, restrito a administradores e com sala inicialmente ativa.
 - [x] Implementar `RoomCreate` e `RoomResponse` e executar testes de validação e serialização.
-- [ ] Implementar cadastro de salas.
+- [x] Implementar o serviço `create_room` e testar persistência e rollback no PostgreSQL.
+- [x] Implementar cadastro de salas.
+- [x] Proteger `POST /rooms` com `require_admin` e documentar respostas 201, 401, 403 e 422.
+- [x] Implementar e executar testes HTTP do cadastro de salas.
 - [ ] Implementar edição de salas.
 - [ ] Implementar listagem de salas.
 - [ ] Implementar desativação de salas.
@@ -110,6 +113,10 @@ Prioridade: P1
 Contrato inicial de cadastro de salas: entrada com `name`, `capacity` e `location` obrigatórios e `number` opcional; resposta 201 com os dados persistidos, 401 para autenticação inválida, 403 para usuários sem papel administrativo e 422 para entradas inválidas. O estado inicial ativo será atribuído pela aplicação/banco, sem aceitar `is_active` no cadastro.
 
 Validação dos schemas de salas: 28 testes de `test_room_schemas.py` passaram, sem acesso ao banco. A entrada rejeita campos extras, exige capacidade inteira positiva dentro do tipo INTEGER de 32 bits do PostgreSQL e valida os tamanhos documentados. Nome e localização têm espaços externos removidos antes da validação; o número preserva zeros à esquerda. `RoomResponse` serializa os atributos públicos do modelo, incluindo estado e timestamps. Serviço, endpoint, integração administrativa e testes HTTP ainda não foram implementados. A suíte completa não foi reexecutada neste incremento isolado dos schemas.
+
+Validação do serviço de cadastro de salas: cinco novos casos PostgreSQL verificam persistência com número informado ou ausente, estado inicial ativo, timestamps com fuso, números repetidos permitidos, compatibilidade com a transação aberta por uma consulta de autenticação e reutilização da sessão após uma violação de constraint. O serviço confirma a transação com `commit`, executa `rollback` em falhas de persistência e carrega os dados gerados pelo banco com `refresh`. A execução conjunta de `test_room_service.py` e `test_room_schemas.py` totalizou 33 testes aprovados. Não foi criado endpoint neste incremento e a suíte completa não foi reexecutada. O cadastro de salas como funcionalidade HTTP permanece pendente.
+
+Validação HTTP do cadastro de salas: `POST /rooms` está registrado na aplicação, exige `require_admin` e retorna `RoomResponse` com status 201. Onze novos casos verificam cadastro com ou sem número, persistência, campos de resposta e timestamps com fuso, rejeição de credenciais ausentes ou inválidas, bloqueio de usuários comuns, entradas inválidas sem gravação, números repetidos e contrato OpenAPI com HTTP Bearer. A suíte completa totalizou 148 testes aprovados, incluindo PostgreSQL. Edição, listagem e desativação de salas permanecem pendentes; o controle de permissões dessas operações será aplicado quando forem implementadas.
 
 ### Fase 05 — Gerenciamento de reservas
 
