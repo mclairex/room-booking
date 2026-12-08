@@ -129,6 +129,48 @@ A inclusão de uma ferramenta nesta seção não significa que ela já tenha sid
 
 **Limitações:** Esta execução contemplou apenas os dois testes do serviço de cadastro. Não valida endpoints HTTP, login, JWT, autorização ou concorrência de cadastros. Nenhum commit ou push foi executado.
 
+### 08/12/2026 — Listagem de salas
+
+**Ferramenta:** Codex.
+
+**Categoria:** Implementação / Testes / Documentação.
+
+**Objetivo e contribuição:** Implementação de `GET /rooms` para usuários e administradores autenticados, com consulta ordenada por ID no serviço e reutilização de `RoomResponse`. Inclusão de testes HTTP e OpenAPI e documentação do contrato na ADR-013.
+
+**Arquivos afetados:** `backend/app/routers/room.py`, `backend/app/services/room.py`, `backend/tests/test_room_api.py`, `README.md`, `docs/tasks.md`, `docs/decisions.md` e `docs/ai-usage.md`.
+
+**Validação:** Suíte completa executada pelo Python do ambiente virtual: 155 testes aprovados, incluindo sete novos casos da listagem e integração com PostgreSQL em schemas isolados. `git diff --check` sem erros de whitespace.
+
+**Limitações e ambiente:** A tentativa inicial de conexão não concluiu; a execução diagnóstica com timeout falhou na preparação do banco. O contêiner estava saudável, mas sem porta publicada. Reaplicar o Compose revelou que a porta 55439 pertence à faixa 55405–55504 reservada pelo Windows. Os testes passaram usando um override temporário na porta 15432 e endereço IPv4 explícito; o serviço foi devolvido ao estado inicial sem porta publicada após a validação. Os arquivos de configuração do projeto foram preservados. Para executar a API localmente, será necessário resolver a porta reservada ou alinhar uma nova porta no Compose e na URL do banco. Sem filtros, paginação ou alterações arquiteturais significativas; edição e desativação não implementadas. Nenhum commit ou push realizado.
+
+### 08/12/2026 — Edição de salas
+
+**Ferramenta:** Codex.
+
+**Categoria:** Implementação / Testes / Documentação.
+
+**Objetivo e contribuição:** Implementação de `PUT /rooms/{room_id}` restrito a administradores. Reutilização de `RoomCreate` e `RoomResponse`, atualização dos dados descritivos com preservação do status e tratamento de sala inexistente. Testes HTTP e de serviço, documentação do contrato e trade-offs na ADR-014.
+
+**Arquivos afetados:** `backend/app/routers/room.py`, `backend/app/services/room.py`, `backend/tests/test_room_api.py`, `backend/tests/test_room_service.py`, `README.md`, `docs/tasks.md`, `docs/decisions.md` e `docs/ai-usage.md`.
+
+**Validação:** Suíte completa executada no ambiente virtual, com PostgreSQL em schemas isolados: 177 testes aprovados em 25,02 segundos, incluindo 22 novos casos. `git diff --check` sem erros de whitespace.
+
+**Limitações e ambiente:** Usado novamente override temporário na porta 15432 devido à reserva da porta 55439 pelo Windows. O mapeamento temporário foi removido e o serviço devolvido ao estado inicial sem porta publicada. Configuração versionada preservada. Sem atualização parcial, desativação ou detecção de edições concorrentes por versão. Sem migrations, commits ou pushes.
+
+### 08/12/2026 — Desativação de salas
+
+**Ferramenta:** Codex.
+
+**Categoria:** Implementação / Testes / Documentação.
+
+**Objetivo e contribuição:** Implementação de `PATCH /rooms/{room_id}/deactivate` exclusivo para administradores, com desativação persistida, repetição segura e preservação de reservas. Inclusão de testes HTTP e de serviço, conclusão das tarefas da Fase 04 e registro do contrato e trade-offs na ADR-015.
+
+**Arquivos afetados:** `backend/app/routers/room.py`, `backend/app/services/room.py`, `backend/tests/test_room_api.py`, `backend/tests/test_room_service.py`, `README.md`, `docs/tasks.md`, `docs/decisions.md` e `docs/ai-usage.md`.
+
+**Validação:** Suíte completa executada no ambiente virtual com PostgreSQL em schemas isolados: 191 testes aprovados em 24,39 segundos, incluindo 14 novos casos. Os testes comparam todos os campos das reservas ativas e canceladas antes e depois da desativação. `git diff --check` sem erros de whitespace.
+
+**Limitações e ambiente:** Testes executados com override temporário na porta 15432, removido após a execução, devolvendo o serviço ao estado inicial sem porta publicada. A configuração versionada foi preservada. R7 e o protocolo de concorrência com a criação de reservas permanecem pendentes. Não foram implementados reativação, migrations, commits ou pushes.
+
 ## 5. Modelo de registro
 
 ### DD/MM/AAAA — Título da atividade

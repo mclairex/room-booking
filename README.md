@@ -26,7 +26,7 @@ O projeto utiliza uma estrutura Monorepo, mantendo backend, frontend e documenta
 
 ## Status
 
-Projeto em desenvolvimento. A aplicação inicial, os modelos e as migrations do schema principal estão disponíveis. O cadastro com Argon2id, o login HTTP, as funções de geração e validação de JWT, a identificação do usuário em rotas protegidas, a dependência de autorização administrativa e o comando de provisionamento de administradores estão implementados. O cadastro de salas está disponível em `POST /rooms`, restrito a administradores. Edição, listagem, desativação de salas e serviços de reservas permanecem pendentes.
+Projeto em desenvolvimento. A aplicação inicial, os modelos e as migrations do schema principal estão disponíveis. O cadastro com Argon2id, o login HTTP, as funções de geração e validação de JWT, a identificação do usuário em rotas protegidas, a dependência de autorização administrativa e o comando de provisionamento de administradores estão implementados. Cadastro, edição e desativação de salas estão disponíveis em `POST /rooms`, `PUT /rooms/{room_id}` e `PATCH /rooms/{room_id}/deactivate`, restritos a administradores, e a listagem em `GET /rooms`, para usuários e administradores autenticados. Os serviços de reservas e suas regras de concorrência permanecem pendentes.
 
 ## Execução local — Windows / PowerShell
 
@@ -86,6 +86,18 @@ No Swagger (`/docs`), autentique-se com uma conta administrativa em `POST /auth/
 ```
 
 O número é opcional e não precisa ser único. A sala é criada ativa; não envie `is_active` no cadastro. A API retorna 201 com os dados da sala, 401 para credenciais ausentes ou inválidas, 403 para usuários comuns e 422 para entradas inválidas. Os schemas de entrada e saída e as respostas estão documentados no Swagger.
+
+## Listagem de salas
+
+Execute `GET /rooms` com `Authorization: Bearer <token>` de um usuário ou administrador. A resposta 200 é uma lista de objetos com os campos de `RoomResponse`, incluindo salas ativas e inativas, ordenadas por ID crescente. Sem salas cadastradas, retorna `[]`. Credenciais ausentes ou inválidas retornam 401. Esta listagem não possui filtros ou paginação e não calcula disponibilidade de horários.
+
+## Edição de salas
+
+Administradores podem executar `PUT /rooms/{room_id}` com token Bearer e o mesmo corpo do cadastro: `name`, `capacity` e `location` obrigatórios, além de `number` opcional. Os dados descritivos são substituídos; omitir `number` ou enviar `null` remove o número anterior. O status ativo/inativo é preservado, e `is_active` é rejeitado no corpo. A operação retorna 200 com `RoomResponse`, 401 para credenciais inválidas, 403 para usuários comuns, 404 para sala inexistente e 422 para entrada inválida. O ID deve ser inteiro positivo dentro do limite INTEGER do PostgreSQL. Não é uma atualização parcial; envie todos os campos obrigatórios.
+
+## Desativação de salas
+
+Administradores podem executar `PATCH /rooms/{room_id}/deactivate` com token Bearer, sem corpo de requisição. Retorna 200 com a sala e `is_active: false`, preservando os demais dados e todas as reservas existentes, inclusive seus status. Repetir a operação retorna a sala inativa com 200. A sala continua aparecendo na listagem. Credenciais inválidas retornam 401, usuários comuns recebem 403, sala inexistente retorna 404 e ID inválido retorna 422. Não há operação de reativação. A regra R7, que impede novas reservas em salas inativas, ainda será implementada no serviço de reservas junto ao controle de concorrência.
 
 ## Testes
 

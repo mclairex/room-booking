@@ -104,11 +104,11 @@ Prioridade: P1
 - [x] Implementar cadastro de salas.
 - [x] Proteger `POST /rooms` com `require_admin` e documentar respostas 201, 401, 403 e 422.
 - [x] Implementar e executar testes HTTP do cadastro de salas.
-- [ ] Implementar edição de salas.
-- [ ] Implementar listagem de salas.
-- [ ] Implementar desativação de salas.
-- [ ] Implementar controle de permissões.
-- [ ] Implementar testes do gerenciamento de salas.
+- [x] Implementar edição de salas.
+- [x] Implementar listagem de salas.
+- [x] Implementar desativação de salas.
+- [x] Implementar controle de permissões.
+- [x] Implementar testes do gerenciamento de salas.
 
 Contrato inicial de cadastro de salas: entrada com `name`, `capacity` e `location` obrigatórios e `number` opcional; resposta 201 com os dados persistidos, 401 para autenticação inválida, 403 para usuários sem papel administrativo e 422 para entradas inválidas. O estado inicial ativo será atribuído pela aplicação/banco, sem aceitar `is_active` no cadastro.
 
@@ -117,6 +117,12 @@ Validação dos schemas de salas: 28 testes de `test_room_schemas.py` passaram, 
 Validação do serviço de cadastro de salas: cinco novos casos PostgreSQL verificam persistência com número informado ou ausente, estado inicial ativo, timestamps com fuso, números repetidos permitidos, compatibilidade com a transação aberta por uma consulta de autenticação e reutilização da sessão após uma violação de constraint. O serviço confirma a transação com `commit`, executa `rollback` em falhas de persistência e carrega os dados gerados pelo banco com `refresh`. A execução conjunta de `test_room_service.py` e `test_room_schemas.py` totalizou 33 testes aprovados. Não foi criado endpoint neste incremento e a suíte completa não foi reexecutada. O cadastro de salas como funcionalidade HTTP permanece pendente.
 
 Validação HTTP do cadastro de salas: `POST /rooms` está registrado na aplicação, exige `require_admin` e retorna `RoomResponse` com status 201. Onze novos casos verificam cadastro com ou sem número, persistência, campos de resposta e timestamps com fuso, rejeição de credenciais ausentes ou inválidas, bloqueio de usuários comuns, entradas inválidas sem gravação, números repetidos e contrato OpenAPI com HTTP Bearer. A suíte completa totalizou 148 testes aprovados, incluindo PostgreSQL. Edição, listagem e desativação de salas permanecem pendentes; o controle de permissões dessas operações será aplicado quando forem implementadas.
+
+Validação da listagem de salas: `GET /rooms` exige autenticação e retorna salas ativas e inativas em ordem crescente de ID, usando `RoomResponse`. Sete novos casos cobrem os dois papéis, lista vazia, ordenação, campos públicos, autenticação e OpenAPI. A suíte completa totalizou 155 testes aprovados, incluindo PostgreSQL. A execução usou temporariamente `127.0.0.1:15432`, pois a porta 55439 está em uma faixa reservada pelo Windows; a configuração versionada foi preservada. Edição e desativação permanecem pendentes.
+
+Validação da edição de salas: `PUT /rooms/{room_id}` exige administrador, reutiliza o contrato de entrada do cadastro e preserva o status da sala. Sala inexistente retorna 404; dados ou IDs inválidos retornam 422. O número omitido ou nulo remove seu valor anterior. Vinte e dois novos casos cobrem atualização e persistência, salas ativas/inativas, timestamps, permissões, validação, OpenAPI e recuperação da sessão após rollback. A suíte completa totalizou 177 testes aprovados, incluindo PostgreSQL na porta temporária 15432. Desativação e sua validação permanecem pendentes.
+
+Validação da desativação de salas: `PATCH /rooms/{room_id}/deactivate` exige administrador e retorna a sala inativa com 200, sem excluir a sala ou alterar suas reservas. A operação repetida mantém o estado e retorna 200. Quatorze novos casos cobrem persistência, preservação dos dados da sala e de todos os campos das reservas ativas/canceladas, operação repetida, listagem após desativação, permissões, sala inexistente, IDs inválidos, OpenAPI e rollback. A suíte completa totalizou 191 testes aprovados, incluindo PostgreSQL na porta temporária 15432. A Fase 04 está concluída; a regra R7 e o protocolo de concorrência com a criação de reservas permanecem pendentes na Fase 05.
 
 ### Fase 05 — Gerenciamento de reservas
 

@@ -352,6 +352,46 @@ Funciona tanto em uma sessão nova quanto após a leitura de autenticação, man
 
 O commit confirma toda a transação da sessão; o chamador não deve acumular escritas não relacionadas antes de chamar este serviço. A função não deve ser composta como etapa intermediária de uma transação maior. `refresh` após o commit inicia uma nova leitura; eventual falha dessa leitura não desfaz a gravação já confirmada. Operações futuras de reservas exigirão limites transacionais e protocolos de bloqueio próprios, ainda pendentes.
 
+## ADR-013 — Contrato inicial da listagem de salas
+
+**Status:** Implementada.
+
+### Contexto e decisão
+
+RF07 permite a listagem de salas por usuários e administradores. `GET /rooms` exige `get_current_user` e retorna 200 com uma lista de `RoomResponse`, ordenada por ID crescente, ou `[]` quando vazia. Inclui salas ativas e inativas com seu status explícito; os requisitos não estabelecem ocultação de salas inativas. Credenciais ausentes ou inválidas retornam 401.
+
+### Justificativa, alternativas e trade-offs
+
+Reutilizar o schema público e a autenticação existentes mantém o contrato simples. Filtrar implicitamente por salas ativas introduziria uma restrição de visualização não documentada. Não foram adicionados filtros ou paginação: a paginação obrigatória do RF15 refere-se às reservas. A ordenação por ID torna a resposta determinística. Retornar todas as salas é suficiente para o escopo atual, mas poderá exigir paginação se o volume crescer. A consulta fica no serviço, sem commit por ser somente leitura, e não representa uma consulta de disponibilidade.
+
+## ADR-014 — Edição completa dos dados descritivos de salas
+
+**Status:** Implementada.
+
+### Contexto e decisão
+
+RF06 exige edição de salas por administradores. `PUT /rooms/{room_id}` reutiliza `RoomCreate` para substituir nome, número, capacidade e localização, retornando `RoomResponse` com 200. Nome, capacidade e localização são obrigatórios; número omitido ou nulo remove o valor anterior. `is_active`, ID e timestamps não são aceitos no corpo. Salas ativas e inativas podem ter seus dados editados, preservando o status. O ID no caminho é validado como INTEGER positivo. Sala inexistente gera uma exceção de serviço convertida em 404 pelo router. A escrita segue commit, rollback e refresh, com os mesmos limites descritos na ADR-012.
+
+### Justificativa, alternativas e trade-offs
+
+Uma atualização completa permite reutilizar validações sem duplicar schemas. `PATCH` exigiria definir campos omitidos versus nulos e um contrato adicional de atualização parcial, sem exigência atual. O nome `RoomCreate` no contrato OpenAPI é compartilhado com o cadastro por representar exatamente os mesmos dados editáveis. A desativação permanece uma operação separada, ainda pendente. A atualização altera apenas dados da sala e não modifica reservas. Escritas concorrentes no mesmo campo seguem o comportamento padrão do banco, sem detecção de versão; a estratégia de concorrência para reservas não é definida por este endpoint. Uma requisição com dados idênticos pode não emitir UPDATE nem alterar `updated_at`.
+
+## ADR-015 — Desativação administrativa de salas
+
+**Status:** Implementada para RF08 e RF10; R7 e concorrência com reservas permanecem pendentes.
+
+### Contexto e decisão
+
+RF08 permite desativação por administradores e RF10 exige preservar as reservas existentes. `PATCH /rooms/{room_id}/deactivate` exige `require_admin`, não recebe corpo e retorna `RoomResponse` com 200. O serviço atribui `is_active = False`, confirma a transação e recarrega o registro, seguindo o padrão da ADR-012. Não altera dados descritivos nem reservas. Repetir a operação em uma sala inativa retorna 200 sem nova alteração de estado. Sala inexistente retorna 404; o ID deve ser INTEGER positivo. A sala permanece visível em `GET /rooms`.
+
+### Justificativa e alternativas
+
+Uma operação específica evita liberar reativação implicitamente por meio de um campo booleano genérico de edição. Excluir a sala contrariaria a preservação do histórico. Rejeitar uma repetição com 409 exigiria tratamento adicional do cliente sem modificar o resultado desejado. A atualização parcial é expressa por PATCH e a intenção é explícita no caminho, sem criar um novo schema de entrada para uma operação sem parâmetros adicionais.
+
+### Trade-offs
+
+O endpoint usa um caminho de ação, em vez de um contrato genérico de atualização de status. Não oferece reativação. `updated_at` muda quando há atualização efetiva; uma repetição sequencial não emite UPDATE pelo ORM. O UPDATE adquire o bloqueio de escrita do PostgreSQL até o commit, mas isso não implementa sozinho R7: o futuro serviço de reservas deverá ler e validar o estado sob um protocolo de bloqueio compatível. Nenhuma garantia de concorrência entre desativação e criação de reservas foi concluída nesta etapa. Os testes verificam a preservação integral de reservas ativas e canceladas, sem representar cobertura de R7.
+
 ## Decisões pendentes
 
 - Estratégia definitiva de controle de concorrência.
