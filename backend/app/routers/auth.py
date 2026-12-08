@@ -1,8 +1,10 @@
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
+from app.core.dependencies import get_current_user
 from app.core.security import create_access_token
 from app.db.session import get_db
+from app.models.user import User
 from app.schemas.auth import TokenResponse, UserLogin
 from app.schemas.user import UserCreate, UserResponse
 from app.services.auth import (
@@ -97,3 +99,27 @@ def login(
     response.headers["Cache-Control"] = "no-store"
     response.headers["Pragma"] = "no-cache"
     return TokenResponse(access_token=create_access_token(user.id))
+
+
+@router.get(
+    "/me",
+    summary="Consultar usuário autenticado",
+    description=(
+        "Retorna os dados públicos do usuário identificado pelo Bearer token. "
+        "Token ausente, inválido ou expirado, ou usuário inexistente, retorna 401."
+    ),
+    response_model=UserResponse,
+    responses={
+        200: {"description": "Dados do usuário autenticado."},
+        401: {
+            "description": "Credenciais de autenticação ausentes ou inválidas.",
+            "content": {
+                "application/json": {
+                    "example": {"detail": "Não foi possível validar as credenciais."},
+                },
+            },
+        },
+    },
+)
+def read_current_user(current_user: User = Depends(get_current_user)) -> User:
+    return current_user

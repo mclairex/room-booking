@@ -1,11 +1,15 @@
+from datetime import UTC, datetime, timedelta
+from unittest.mock import patch
+
 import pytest
 from alembic import command
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app.core.security import decode_access_token
+from app.core.security import create_access_token, decode_access_token
 from app.db.session import get_db
 from app.main import app
+from app.models.user import User
 
 
 @pytest.fixture
@@ -164,3 +168,76 @@ def test_login_rejects_invalid_payload(client, payload):
 
     assert response.status_code == 422
     assert "access_token" not in response.json()
+
+
+@pytest.fixture
+def access_token(client, registered_user):
+    response = client.post(
+        "/auth/login",
+        json={"email": "joao@example.com", "password": "  Example123!  "},
+    )
+    assert response.status_code == 200
+    return response.json()["access_token"]
+
+
+def test_me_returns_only_authenticated_user_public_fields(client, registered_user, access_token):
+    response = client.get("/auth/me", headers={"Authorization": f"Bearer {access_token}"})
+
+    assert response.status_code == 200
+    assert response.json() == registered_user
+
+
+@pytest.mark.parametrize(
+    "authorization",
+    [None, "Basic invalid", "Bearer", "Bearer not-a-jwt"],
+)
+def test_me_rejects_missing_or_invalid_credentials(client, authorization):
+    headers = {} if authorization is None else {"Authorization": authorization}
+
+    response = client.get("/auth/me", headers=headers)
+
+    assert response.status_code == 401
+    assert response.headers["WWW-Authenticate"] == "Bearer"
+    assert response.json() == {"detail": "Não foi possível validar as credenciais."}
+
+
+def test_me_rejects_tampered_signature(client, access_token):
+    content, signature = access_token.rsplit(".", 1)
+    replacement = "A" if signature[0] != "A" else "B"
+    token = content + "." + replacement + signature[1:]
+
+    response = client.get("/auth/me", headers={"Authorization": f"Bearer {token}"})
+
+    assert response.status_code == 401
+    assert response.headers["WWW-Authenticate"] == "Bearer"
+
+
+def test_me_rejects_expired_token(client, registered_user):
+    with patch("app.core.security.datetime") as mocked_datetime:
+        mocked_datetime.now.return_value = datetime.now(UTC) - timedelta(days=1)
+        token = create_access_token(registered_user["id"])
+
+    response = client.get("/auth/me", headers={"Authorization": f"Bearer {token}"})
+
+    assert response.status_code == 401
+    assert response.headers["WWW-Authenticate"] == "Bearer"
+
+
+def test_me_rejects_token_for_nonexistent_user(client):
+    token = create_access_token(user_id=42)
+
+    response = client.get("/auth/me", headers={"Authorization": f"Bearer {token}"})
+
+    assert response.status_code == 401
+
+
+def test_me_rejects_token_after_user_is_deleted(client, database, registered_user, access_token):
+    connection, _ = database
+    with Session(connection) as session:
+        user = session.get(User, registered_user["id"])
+        session.delete(user)
+        session.commit()
+
+    response = client.get("/auth/me", headers={"Authorization": f"Bearer {access_token}"})
+
+    assert response.status_code == 401

@@ -267,7 +267,7 @@ O fluxo exige manter as branches sincronizadas e validar as alterações antes d
 
 ## ADR-010 — Configuração inicial do JWT
 
-**Status:** Configuração, geração, validação e login HTTP implementados; integração com rotas protegidas pendente.
+**Status:** Configuração, geração, validação, login HTTP e identificação do usuário em rota protegida implementados; autorização por papéis pendente.
 
 ### Contexto
 
@@ -293,7 +293,9 @@ Quem conhece a chave HS256 pode emitir tokens; sua troca invalida os tokens assi
 
 `decode_access_token` verifica assinatura com uma lista explícita contendo apenas HS256, exige `sub`, `iat` e `exp` e converte o identificador em inteiro. Falhas de formato, assinatura ou validade temporal geram `InvalidAccessTokenError`, sem expor detalhes internos. A validação do token não confirma a existência do usuário no banco.
 
-`POST /auth/login` recebe credenciais em JSON, acompanhando o formato do cadastro, e retorna `access_token` e `token_type` como `bearer`. Não é uma implementação do fluxo OAuth2 Password, que usa formulário. E-mail inexistente e senha incorreta retornam a mesma resposta 401 com `WWW-Authenticate: Bearer`; dados inválidos retornam 422. Respostas de sucesso usam `Cache-Control: no-store` e `Pragma: no-cache`. A integração com rotas protegidas e refresh tokens permanece pendente.
+`POST /auth/login` recebe credenciais em JSON, acompanhando o formato do cadastro, e retorna `access_token` e `token_type` como `bearer`. Não é uma implementação do fluxo OAuth2 Password, que usa formulário. E-mail inexistente e senha incorreta retornam a mesma resposta 401 com `WWW-Authenticate: Bearer`; dados inválidos retornam 422. Respostas de sucesso usam `Cache-Control: no-store` e `Pragma: no-cache`.
+
+`get_current_user`, em `app/core/dependencies.py`, usa HTTP Bearer e consulta o usuário pelo ID extraído do JWT. Tokens inválidos e usuários inexistentes produzem uma resposta genérica 401 com `WWW-Authenticate: Bearer`. A consulta por requisição permite rejeitar tokens de usuários removidos e disponibiliza o papel atual do banco para a futura autorização. `GET /auth/me` demonstra essa proteção e usa o schema de resposta pública. Não há refresh tokens nem revogação individual de tokens implementados.
 
 ## Decisões pendentes
 

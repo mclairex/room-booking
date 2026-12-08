@@ -64,7 +64,8 @@ Prioridade: P0
 - [ ] Criar testes automatizados permanentes para o schema de login.
 - [x] Implementar e testar a verificação de credenciais no serviço de autenticação.
 - [x] Implementar e documentar `POST /auth/login` com respostas 200, 401 e 422 e testes HTTP.
-- [ ] Implementar autenticação.
+- [x] Implementar autenticação.
+- [x] Identificar o usuário pelo Bearer token e proteger `GET /auth/me`, com testes HTTP.
 - [x] Configurar chave secreta, algoritmo HS256 e expiração do JWT, com testes de configuração.
 - [x] Implementar e testar a geração do JWT com `sub`, `iat` e `exp`.
 - [x] Implementar geração e validação de JWT.
@@ -84,6 +85,8 @@ Validação da geração JWT: quatro novos testes verificam os campos emitidos, 
 Validação de tokens recebidos: `decode_access_token` exige `sub`, `iat` e `exp`, verifica assinatura e algoritmo configurados, rejeita tokens expirados ou emitidos no futuro e converte o identificador textual em inteiro. Quinze novos casos cobrem sucesso, campos ausentes, identificadores inválidos e falhas de assinatura, algoritmo, tempo e formato. A suíte completa totalizou 74 testes aprovados, incluindo PostgreSQL. A função não consulta usuários no banco; sua integração com a identificação do usuário autenticado e com rotas protegidas permanece pendente.
 
 Validação do login HTTP: sete novos casos verificam a emissão de um JWT válido para o usuário cadastrado, normalização do e-mail, preservação da senha, respostas 401 para senha incorreta e e-mail inexistente e respostas 422 para dados inválidos. A resposta contém apenas `access_token` e `token_type` e orienta o cliente a não armazená-la em cache. A suíte completa totalizou 81 testes aprovados, incluindo PostgreSQL. A identificação do usuário por Bearer token e a proteção de rotas ainda estão pendentes; por isso a autenticação como um todo permanece aberta.
+
+Validação da identificação do usuário: `get_current_user` lê o Bearer token, valida o JWT e consulta o usuário no PostgreSQL. `GET /auth/me` retorna somente os campos de `UserResponse`. Nove novos casos cobrem sucesso, cabeçalho ausente ou inválido, assinatura alterada, expiração, usuário inexistente e usuário removido após a emissão. A suíte completa totalizou 90 testes aprovados. A rota protegida e o esquema HTTP Bearer estão documentados no OpenAPI; controle de papéis e provisionamento de administradores continuam pendentes.
 
 ### Fase 04 — Gerenciamento de salas
 
