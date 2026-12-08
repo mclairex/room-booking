@@ -26,7 +26,7 @@ O projeto utiliza uma estrutura Monorepo, mantendo backend, frontend e documenta
 
 ## Status
 
-Projeto em desenvolvimento. A aplicação inicial, os modelos e as migrations do schema principal estão disponíveis. O cadastro com Argon2id, o login HTTP, as funções de geração e validação de JWT e a identificação do usuário em rotas protegidas estão implementados. Autorização por papéis e serviços de salas e reservas permanecem pendentes.
+Projeto em desenvolvimento. A aplicação inicial, os modelos e as migrations do schema principal estão disponíveis. O cadastro com Argon2id, o login HTTP, as funções de geração e validação de JWT, a identificação do usuário em rotas protegidas e a dependência de autorização administrativa estão implementados. O provisionamento de administradores e os serviços de salas e reservas permanecem pendentes. A dependência administrativa será aplicada às futuras operações de salas.
 
 ## Execução local — Windows / PowerShell
 

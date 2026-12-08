@@ -69,7 +69,7 @@ Prioridade: P0
 - [x] Configurar chave secreta, algoritmo HS256 e expiração do JWT, com testes de configuração.
 - [x] Implementar e testar a geração do JWT com `sub`, `iat` e `exp`.
 - [x] Implementar geração e validação de JWT.
-- [ ] Implementar controle de papéis.
+- [x] Implementar a dependência de controle de papéis (`require_admin`), com testes.
 - [ ] Definir o provisionamento de administradores.
 - [ ] Impedir elevação indevida de privilégios.
 - [ ] Implementar testes de autenticação e autorização.
@@ -87,6 +87,8 @@ Validação de tokens recebidos: `decode_access_token` exige `sub`, `iat` e `exp
 Validação do login HTTP: sete novos casos verificam a emissão de um JWT válido para o usuário cadastrado, normalização do e-mail, preservação da senha, respostas 401 para senha incorreta e e-mail inexistente e respostas 422 para dados inválidos. A resposta contém apenas `access_token` e `token_type` e orienta o cliente a não armazená-la em cache. A suíte completa totalizou 81 testes aprovados, incluindo PostgreSQL. A identificação do usuário por Bearer token e a proteção de rotas ainda estão pendentes; por isso a autenticação como um todo permanece aberta.
 
 Validação da identificação do usuário: `get_current_user` lê o Bearer token, valida o JWT e consulta o usuário no PostgreSQL. `GET /auth/me` retorna somente os campos de `UserResponse`. Nove novos casos cobrem sucesso, cabeçalho ausente ou inválido, assinatura alterada, expiração, usuário inexistente e usuário removido após a emissão. A suíte completa totalizou 90 testes aprovados. A rota protegida e o esquema HTTP Bearer estão documentados no OpenAPI; controle de papéis e provisionamento de administradores continuam pendentes.
+
+Validação da autorização por papel: `require_admin` depende de `get_current_user` e consulta o papel atual retornado do banco, liberando `admin` e rejeitando `user` com 403. Cinco novos casos HTTP, usando uma rota criada somente na aplicação de testes, cobrem acesso administrativo, bloqueio de usuário comum, ausência ou invalidade de token e perda da permissão após mudança de papel com o mesmo token. A suíte completa totalizou 95 testes aprovados, incluindo PostgreSQL. Nenhuma rota administrativa de produção foi criada neste incremento; a dependência será aplicada às operações de salas. O provisionamento de administradores continua pendente.
 
 ### Fase 04 — Gerenciamento de salas
 

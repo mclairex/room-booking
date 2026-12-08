@@ -267,7 +267,7 @@ O fluxo exige manter as branches sincronizadas e validar as alterações antes d
 
 ## ADR-010 — Configuração inicial do JWT
 
-**Status:** Configuração, geração, validação, login HTTP e identificação do usuário em rota protegida implementados; autorização por papéis pendente.
+**Status:** Configuração, geração, validação, login HTTP, identificação do usuário e dependência de autorização administrativa implementados; provisionamento de administradores pendente.
 
 ### Contexto
 
@@ -296,6 +296,8 @@ Quem conhece a chave HS256 pode emitir tokens; sua troca invalida os tokens assi
 `POST /auth/login` recebe credenciais em JSON, acompanhando o formato do cadastro, e retorna `access_token` e `token_type` como `bearer`. Não é uma implementação do fluxo OAuth2 Password, que usa formulário. E-mail inexistente e senha incorreta retornam a mesma resposta 401 com `WWW-Authenticate: Bearer`; dados inválidos retornam 422. Respostas de sucesso usam `Cache-Control: no-store` e `Pragma: no-cache`.
 
 `get_current_user`, em `app/core/dependencies.py`, usa HTTP Bearer e consulta o usuário pelo ID extraído do JWT. Tokens inválidos e usuários inexistentes produzem uma resposta genérica 401 com `WWW-Authenticate: Bearer`. A consulta por requisição permite rejeitar tokens de usuários removidos e disponibiliza o papel atual do banco para a futura autorização. `GET /auth/me` demonstra essa proteção e usa o schema de resposta pública. Não há refresh tokens nem revogação individual de tokens implementados.
+
+`require_admin` reutiliza `get_current_user` e exige o papel `admin` do registro atual do banco, retornando 403 para usuários autenticados sem essa permissão. O papel não é obtido do token; uma alteração no banco afeta as requisições seguintes mesmo com o mesmo JWT. Uma dependência específica é suficiente para os dois papéis fixos; não foi introduzido um sistema genérico de permissões. A integração dessa autorização às operações administrativas de salas ocorrerá na implementação dessas rotas.
 
 ## Decisões pendentes
 
