@@ -279,6 +279,20 @@ A inclusão de uma ferramenta nesta seção não significa que ela já tenha sid
 
 **Efeitos e limitações:** Porta padrão do PostgreSQL 55439 voltou a estar disponível e foi restaurada sem override temporário. Como 8000 estava ocupada, o serviço existente foi preservado e a API local foi configurada em 8001. O backend aplicou as migrations existentes ao schema de uso da API, confirmado em 0003; nenhuma migration de versão foi criada ou reescrita. Dependências e versões existentes foram preservadas. API e banco permanecem em execução para a desenvolvedora. A revisão não representa pentest, auditoria externa de vulnerabilidades ou teste de carga. Replicação de APIs exige coordenação separada de migrations. O backend está preparado para revisão humana e commit; nenhum commit, push ou publicação foi realizado pela IA.
 
+### 08/12/2026 — Organização dos arquivos temporários do Pytest
+
+**Ferramenta:** Codex.
+
+**Categoria:** Organização / Configuração de testes / Documentação.
+
+**Contribuição:** A pedido da desenvolvedora, centralização das doze pastas `.pytest*` do backend em `backend/.pytest/`, sem exclusão de conteúdo. Temporários antigos e o cache anterior foram preservados em `previous/`. Configurado cache ativo em `cache/` e base de fixtures em `tmp/`, com caminho calculado pela raiz do Pytest para funcionar tanto dentro do backend quanto na raiz do monorepo. Overrides explícitos de `--basetemp` continuam sendo respeitados. A pasta foi incluída no `.gitignore` e o uso documentado no README. O frontend criado pela desenvolvedora não foi alterado.
+
+**Arquivos afetados:** `.gitignore`, `backend/pytest.ini`, `backend/tests/conftest.py`, `README.md` e este registro. Somente diretórios de artefatos locais foram movidos, após verificar origens e destinos absolutos dentro do backend, ausência de sobrescrita e ausência de redirecionamentos nas origens.
+
+**Validação:** Dezessete testes de configuração e da fixture de diretório temporário passaram executando de cada diretório. As primeiras execuções identificaram permissão de gravação negada no cache antigo; ele foi preservado junto aos históricos e o Pytest criou cache novo. Nas duas execuções finais, **17 testes passaram sem avisos** (0,60 s pelo backend e 0,29 s pela raiz). Conferidos diretório único `.pytest` no backend, exclusão do Git e `git diff --check`. Não foi necessário executar novamente a suíte PostgreSQL completa para esta alteração de organização.
+
+**Observações:** O conteúdo de `previous/` não participa das execuções; `tmp/` é descartável e pode ser limpo pelo próprio Pytest. Nenhum arquivo do frontend, dado de negócio, migration ou permissão de arquivo foi alterado. Sem commit ou push.
+
 ## 5. Modelo de registro
 
 ### DD/MM/AAAA — Título da atividade

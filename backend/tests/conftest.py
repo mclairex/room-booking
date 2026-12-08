@@ -7,6 +7,12 @@ import sqlalchemy as sa
 from alembic.config import Config
 
 
+@pytest.hookimpl(tryfirst=True)
+def pytest_configure(config):
+    if config.option.basetemp is None:
+        config.option.basetemp = str(config.rootpath / ".pytest" / "tmp")
+
+
 @pytest.fixture
 def database():
     url = os.environ.get("TEST_DATABASE_URL")
