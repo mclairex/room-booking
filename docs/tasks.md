@@ -98,12 +98,18 @@ Prioridade: P1
 
 - [x] Implementar a entidade de salas.
 - [x] Criar a migration de salas.
+- [x] Definir o contrato inicial de `POST /rooms`, restrito a administradores e com sala inicialmente ativa.
+- [x] Implementar `RoomCreate` e `RoomResponse` e executar testes de validação e serialização.
 - [ ] Implementar cadastro de salas.
 - [ ] Implementar edição de salas.
 - [ ] Implementar listagem de salas.
 - [ ] Implementar desativação de salas.
 - [ ] Implementar controle de permissões.
 - [ ] Implementar testes do gerenciamento de salas.
+
+Contrato inicial de cadastro de salas: entrada com `name`, `capacity` e `location` obrigatórios e `number` opcional; resposta 201 com os dados persistidos, 401 para autenticação inválida, 403 para usuários sem papel administrativo e 422 para entradas inválidas. O estado inicial ativo será atribuído pela aplicação/banco, sem aceitar `is_active` no cadastro.
+
+Validação dos schemas de salas: 28 testes de `test_room_schemas.py` passaram, sem acesso ao banco. A entrada rejeita campos extras, exige capacidade inteira positiva dentro do tipo INTEGER de 32 bits do PostgreSQL e valida os tamanhos documentados. Nome e localização têm espaços externos removidos antes da validação; o número preserva zeros à esquerda. `RoomResponse` serializa os atributos públicos do modelo, incluindo estado e timestamps. Serviço, endpoint, integração administrativa e testes HTTP ainda não foram implementados. A suíte completa não foi reexecutada neste incremento isolado dos schemas.
 
 ### Fase 05 — Gerenciamento de reservas
 
