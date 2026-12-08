@@ -45,7 +45,7 @@ def decode_access_token(token: str) -> int:
         )
         subject = payload["sub"]
         user_id = int(subject)
-        if str(user_id) != subject:
+        if str(user_id) != subject or not 1 <= user_id <= 2_147_483_647:
             raise ValueError("Invalid subject format")
     except (jwt.InvalidTokenError, ValueError, TypeError):
         raise InvalidAccessTokenError("Token inválido ou expirado.") from None

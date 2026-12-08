@@ -395,7 +395,7 @@ A criação bloqueia **usuário → sala**; a desativação bloqueia somente a s
 
 Todas as operações que adquirirem múltiplos bloqueios deverão seguir uma ordem consistente para reduzir o risco de deadlock.
 
-Na criação, deadlocks, timeout de bloqueio, cancelamento de consulta e falha de serialização revertem a transação e geram 503 sem detalhes internos. Não há repetição automática. Os limites de espera são os configurados no PostgreSQL; este incremento não impõe um prazo próprio. Os bloqueios serializam também solicitações não sobrepostas da mesma sala. R5 e R7 dependem de escritores que respeitem o protocolo; R1 possui garantia adicional na constraint do banco.
+Na criação, deadlocks, timeout de bloqueio, cancelamento de consulta e falha de serialização revertem a transação e geram 503 sem detalhes internos. Não há repetição automática. A aplicação configura prazo de conexão padrão de 5 segundos e lock_timeout padrão de 5000 ms, ajustáveis pelas variáveis documentadas na ADR-020; o Alembic usa somente o prazo de conexão. Os bloqueios serializam também solicitações não sobrepostas da mesma sala. R5 e R7 dependem de escritores que respeitem o protocolo; R1 possui garantia adicional na constraint do banco.
 
 ## 11. Segurança e preservação do histórico
 
@@ -424,15 +424,17 @@ Desde a validação inicial de 0002, autenticação com Argon2id/JWT, gerenciame
 
 ## 13. Pendências de validação
 
+A revisão final confirmou a revisão 0003 no schema de uso da API e `alembic check` sem diferenças. As três chaves estrangeiras de reservas usam NO ACTION, preservando histórico sem exclusão em cascata. Foram inspecionados os índices e caminhos de plano para contagem por usuário e consulta por sala, com seleção sequencial desabilitada somente na transação de diagnóstico; isso comprova caminhos disponíveis, não desempenho em produção sob carga.
+
 - [x] Alinhar models, migrations e banco com os atributos aprovados.
-- [ ] Definir a normalização de e-mail.
+- [x] Definir a normalização de e-mail (strip e lowercase nos schemas de cadastro/login).
 - [x] Definir o provisionamento inicial de administradores por comando local (ADR-011).
 - [x] Aprovar Teresina/Piauí como localidade de negócio e configurar `America/Fortaleza` como identificador IANA.
 - [x] Definir o contrato temporal de criação, listagem e cancelamento da API.
 - [x] Validar a criação da extensão `btree_gist`.
-- [ ] Definir nomes das constraints e ações referenciais.
+- [x] Revisar nomes das constraints existentes e ações referenciais NO ACTION.
 - [x] Definir isolamento, ordem dos bloqueios e tratamento de falhas transacionais de criação/cancelamento.
-- [ ] Validar os índices com as consultas implementadas.
+- [x] Validar os índices e caminhos básicos de plano das consultas implementadas.
 - [x] Testar migrations em schemas PostgreSQL isolados e verificar sua reversão.
 - [x] Verificar a consistência entre o schema e o metadata do SQLAlchemy.
 - [x] Implementar testes automatizados para R1 a R7.

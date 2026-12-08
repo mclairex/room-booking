@@ -37,7 +37,7 @@ Considerando o tamanho do projeto, a centralização apresenta benefícios super
 
 ## ADR-002 — Utilização de FastAPI
 
-**Status:** Proposta
+**Status:** Implementada e validada.
 
 ### Contexto
 
@@ -69,7 +69,7 @@ Essa flexibilidade permite maior controle sobre a organização da aplicação.
 
 ## ADR-003 — Utilização de PostgreSQL
 
-**Status:** Proposta
+**Status:** Implementada e validada.
 
 ### Contexto
 
@@ -101,7 +101,7 @@ O Docker Compose será utilizado para simplificar essa configuração.
 
 ## ADR-004 — Arquitetura em camadas
 
-**Status:** Proposta
+**Status:** Implementada e validada para o backend.
 
 ### Contexto
 
@@ -427,7 +427,7 @@ Somente bloqueios na aplicação deixariam R1 dependente de todos os escritores 
 
 ### Validação
 
-A suíte completa passou com 243 testes, incluindo 52 casos novos para reservas. As migrations foram aplicadas e revertidas em schemas isolados; a revisão 0003 não foi aplicada ao schema de uso da aplicação. Os cenários abaixo estão cobertos. O timeout de bloqueio foi provocado em um teste real; não foram provocados todos os demais tipos de falha transitória. O limite de espera de produção é o configurado no PostgreSQL, sem prazo próprio imposto pelo endpoint. `refresh` ocorre após o commit e uma eventual falha nessa leitura não desfaz a reserva já confirmada.
+A suíte deste incremento passou com 243 testes, incluindo 52 casos novos para reservas. As migrations foram aplicadas e revertidas em schemas isolados; nesta etapa a revisão 0003 ainda não havia sido aplicada ao schema de uso da aplicação. Os cenários abaixo estão cobertos. O timeout de bloqueio foi provocado em um teste real; não foram provocados todos os demais tipos de falha transitória. A revisão final da ADR-020 posteriormente definiu prazos de conexão/bloqueio e a ADR-021 validou a revisão 0003 na execução completa. `refresh` ocorre após o commit e uma eventual falha nessa leitura não desfaz a reserva já confirmada.
 
 - Schemas e HTTP: tipos, limites, campos extras, datas sem fuso, offsets equivalentes, proprietário derivado do token e respostas documentadas.
 - Regras: passado, duração e seus limites, mesmo dia, funcionamento, limite de três futuras, reservas canceladas/encerradas e sala inativa.
@@ -517,10 +517,51 @@ Retornar 409 para salas inativas foi descartado em favor de uma resposta de cons
 
 Testes do cálculo cobrem dia vazio/cheio, lacunas, períodos fora de ordem, adjacência, recortes, sobreposição defensiva e lacunas curtas. Testes HTTP PostgreSQL cobrem os dois papéis, autenticação, IDs/datas inválidos e extremos, mensagens, UTC/fuso, privacidade, reservas canceladas/outras salas/dias e salas inativas sem alteração do histórico. Um teste com conexão independente modifica status e ocupação após o snapshot e verifica que a resposta não mistura os estados; a consulta seguinte vê a mudança. Outro percorre criação, cancelamento e desativação pelos endpoints e verifica a disponibilidade resultante.
 
+## ADR-020 — Erros HTTP, proteção de entradas e limites operacionais
+
+**Status:** Implementada e validada na revisão final.
+
+### Problemas encontrados e decisão
+
+O retorno padrão de validação podia ecoar valores recebidos, inclusive senhas curtas ou entradas inválidas, por meio de `input` e `ctx`. O formato passa a ser 422 com `detail` como lista contendo somente `loc`, `msg` e `type`. Mensagens comuns são traduzidas para português; mensagens de negócio existentes são preservadas sem o prefixo genérico `Value error`. Os schemas publicados no OpenAPI acompanham o formato redigido.
+
+Erros HTTP de negócio mantêm `detail` textual, códigos e cabeçalhos originais, incluindo `WWW-Authenticate` e `Allow`. Falhas operacionais do banco usam 503 genérico; outros erros de persistência usam 500 genérico, sem SQL, parâmetros ou detalhes do driver no corpo. Um middleware contém exceções inesperadas antes de propagá-las ao servidor e registra apenas a classe da falha. Os handlers de persistência também não registram a mensagem completa da exceção. A aplicação continua sem modo debug.
+
+O `sub` de JWT passa a exigir inteiro textual canônico entre 1 e 2147483647 antes da consulta ao banco. Isso evita que um token assinado com ID fora do INTEGER provoque erro de persistência em vez de 401. A URL do banco é excluída de repr/dump das configurações, mantendo o acesso explícito necessário à conexão. A chave JWT continua protegida por SecretStr. Não houve mudança de algoritmo, expiração, papéis ou regras R1 a R7.
+
+Conexões da aplicação e do Alembic usam `DATABASE_CONNECT_TIMEOUT_SECONDS`, padrão 5, entre 1 e 60. Sessões da aplicação configuram `DATABASE_LOCK_TIMEOUT_MS`, padrão 5000, entre 1 e 60000. O Alembic não recebe o prazo de lock da aplicação para não impor o limite de requisições às migrations. Os erros temporários continuam sem repetição automática; um limite técnico de espera não altera as antecedências de negócio.
+
+### Alternativas e trade-offs
+
+Trocar todo o envelope por uma nova estrutura quebraria os contratos existentes. Redigir apenas campos chamados password seria frágil diante de dados aninhados, tokens ou um corpo inválido inteiro; todos os inputs/contextos são removidos. Mensagens genéricas em 500/503 reduzem o diagnóstico exposto ao cliente; a classe da falha continua disponível no log, e observabilidade detalhada fica como melhoria opcional. Não foram atualizadas versões de dependências nem introduzido um framework de erros. Os prazos são defaults operacionais ajustáveis, sem promessa de duração máxima total da requisição.
+
+### Validação
+
+Testes HTTP verificam mensagens, redação de senhas/entradas, JSON malformado, 404/405, cabeçalhos, erros de banco/inesperados e rejeição de JWT fora do intervalo antes de acessar o banco. Testes de configuração cobrem URL com senha codificada, exclusão de segredos, overrides e limites. Incluídos testes permanentes do schema de login. Suíte completa com 380 testes e fluxo HTTP real na API Docker; não foram provocadas todas as classes de falha transitória nem realizados testes de carga.
+
+## ADR-021 — Execução completa do backend pelo Docker Compose
+
+**Status:** Implementada e validada em ambiente local.
+
+### Decisão e configuração
+
+Adicionar imagem `python:3.12-slim` com as dependências versionadas existentes, código, Alembic e usuário de sistema UID 10001. `.dockerignore` exclui `.env`, venv, caches e testes. O serviço backend depende da saúde do PostgreSQL, aplica `alembic upgrade head` e inicia Uvicorn sem reload. Seu health check consulta a raiz HTTP; o banco mantém seu próprio check. Nenhum segredo é copiado para a imagem ou definido como argumento de build.
+
+O Compose fornece a configuração por ambiente. `DATABASE_HOST=db` e `DATABASE_PORT=5432` substituem apenas os componentes de host/porta por meio do objeto URL do SQLAlchemy, preservando credenciais codificadas e demais parâmetros. API local e Alembic compartilham a mesma propriedade de conexão. Sem overrides, `DATABASE_URL` continua sendo a fonte usada pelo ambiente virtual.
+
+Publicar somente em 127.0.0.1 com `POSTGRES_PORT` padrão 55439 e `API_PORT` padrão 8000. A porta externa do banco deve ser mantida consistente com a URL do host. Na revisão, 55439 voltou a estar disponível e foi publicada sem override temporário. Como 8000 já estava ocupada, apenas o `.env` local recebeu `API_PORT=8001`; o serviço existente nessa porta foi preservado. Não foram alteradas as credenciais nem a chave JWT.
+
+### Alternativas e trade-offs
+
+Manter somente o banco no Compose exigiria preparação manual da API; a imagem permite validar o conjunto. Interpolar credenciais diretamente em uma URL no YAML poderia quebrar senhas com caracteres especiais; os componentes são preservados pelo parser. A inicialização com migrations é simples para uma única instância; réplicas devem executar migrations de forma coordenada antes de subir as APIs. A imagem base recebe patches da linha 3.12 ao ser reconstruída; a lista de dependências existente foi preservada, sem uma atualização geral de bibliotecas nesta revisão. Credenciais de exemplo continuam exclusivas de desenvolvimento.
+
+### Validação e efeitos no ambiente
+
+Build da imagem concluído, API e banco saudáveis, processo da API sem root, `pip check` sem dependências quebradas no host e container, `alembic current` em 0003 e `alembic check` sem operações novas. Confirmados READ COMMITTED, timezone America/Fortaleza e lock_timeout 5s na conexão real. O schema de uso da API está atualizado para a revisão existente 0003; nenhuma nova migration foi criada nem antigas migrations de versão foram reescritas. O teste HTTP criou contas/sala/reserva identificadas por UUID e removeu exclusivamente seus dados ao final, preservando os demais registros e o volume. Os serviços permanecem disponíveis para a desenvolvedora.
+
 ## Decisões pendentes
 
-- Formato padronizado de erros.
-- Limites operacionais de espera e repetição de transações em produção.
+Nenhuma decisão obrigatória do backend permanece pendente nesta revisão. Deploy público, observabilidade, CI, seed e frontend continuam opcionais. Ajustes de limites sob carga e coordenação de migrations para múltiplas réplicas dependem de um cenário de operação além desta entrega local.
 
 ## Modelo para novas decisões
 

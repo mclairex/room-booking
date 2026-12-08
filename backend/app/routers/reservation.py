@@ -7,6 +7,7 @@ from app.core.dependencies import get_current_user
 from app.db.session import get_db
 from app.models.reservation import Reservation
 from app.models.user import User
+from app.schemas.error import ErrorResponse, ValidationErrorResponse
 from app.schemas.reservation import (
     ReservationCancellationResponse,
     ReservationCreate,
@@ -48,8 +49,8 @@ router = APIRouter(prefix="/reservations", tags=["Reservas"])
         403: {"description": "Sem permissão para cancelar esta reserva."},
         404: {"description": "Reserva não encontrada."},
         409: {"description": "Antecedência insuficiente ou reserva alterada durante a operação."},
-        422: {"description": "Identificador inválido."},
-        503: {"description": "Falha temporária na transação; tente novamente."},
+        422: {"model": ValidationErrorResponse, "description": "Identificador inválido."},
+        503: {"model": ErrorResponse, "description": "Falha temporária na transação; tente novamente."},
     },
 )
 def cancel_existing_reservation(
@@ -87,7 +88,7 @@ def cancel_existing_reservation(
         200: {"description": "Página de reservas visíveis ao usuário autenticado."},
         401: {"description": "Credenciais de autenticação ausentes ou inválidas."},
         403: {"description": "Filtros disponíveis apenas para administradores."},
-        422: {"description": "Parâmetros de paginação ou filtros inválidos."},
+        422: {"model": ValidationErrorResponse, "description": "Parâmetros de paginação ou filtros inválidos."},
     },
 )
 def get_reservations(
@@ -120,8 +121,8 @@ def get_reservations(
         401: {"description": "Credenciais de autenticação ausentes ou inválidas."},
         404: {"description": "Sala não encontrada."},
         409: {"description": "Sobreposição de horários, limite atingido ou sala inativa."},
-        422: {"description": "Dados ou período inválidos, incluindo início no passado."},
-        503: {"description": "Conflito temporário na transação; tente novamente."},
+        422: {"model": ValidationErrorResponse, "description": "Dados ou período inválidos, incluindo início no passado."},
+        503: {"model": ErrorResponse, "description": "Conflito temporário na transação; tente novamente."},
     },
 )
 def register_reservation(

@@ -19,7 +19,10 @@ if config.config_file_name is not None:
 from app.core.config import settings
 from app.models import Base
 
-config.set_main_option("sqlalchemy.url", settings.database_url.replace("%", "%%"))
+config.set_main_option(
+    "sqlalchemy.url",
+    settings.database_connection_url.render_as_string(hide_password=False).replace("%", "%%"),
+)
 target_metadata = Base.metadata
 
 # other values from the config, defined by the needs of env.py,
@@ -53,7 +56,10 @@ def run_migrations_online() -> None:
         config.get_section(config.config_ini_section, {}),
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
-        connect_args={"options": f"-c timezone={settings.timezone}"},
+        connect_args={
+            "options": f"-c timezone={settings.timezone}",
+            "connect_timeout": settings.database_connect_timeout_seconds,
+        },
     )
 
     with connectable.connect() as connection:

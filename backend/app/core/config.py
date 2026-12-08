@@ -4,6 +4,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import URL, make_url
 
 
 class Settings(BaseSettings):
@@ -14,7 +15,11 @@ class Settings(BaseSettings):
         hide_input_in_errors=True,
     )
 
-    database_url: str
+    database_url: str = Field(repr=False, exclude=True)
+    database_host: str | None = None
+    database_port: int | None = Field(default=None, gt=0, le=65535)
+    database_connect_timeout_seconds: int = Field(default=5, ge=1, le=60)
+    database_lock_timeout_ms: int = Field(default=5000, ge=1, le=60000)
     timezone: Literal["America/Fortaleza"] = "America/Fortaleza"
     jwt_secret_key: SecretStr = Field(min_length=32)
     jwt_algorithm: Literal["HS256"] = "HS256"
@@ -23,6 +28,15 @@ class Settings(BaseSettings):
     @property
     def business_timezone(self) -> ZoneInfo:
         return ZoneInfo(self.timezone)
+
+    @property
+    def database_connection_url(self) -> URL:
+        url = make_url(self.database_url)
+        if self.database_host is not None:
+            url = url.set(host=self.database_host)
+        if self.database_port is not None:
+            url = url.set(port=self.database_port)
+        return url
 
 
 settings = Settings()

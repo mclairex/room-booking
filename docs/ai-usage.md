@@ -263,6 +263,22 @@ A inclusão de uma ferramenta nesta seção não significa que ela já tenha sid
 
 **Limitações e ambiente:** Nenhuma nova migration, dependência, cache ou bloqueio de escrita. A disponibilidade é informativa, sem garantia de manter um período livre até a criação. O Docker Desktop foi iniciado para os testes e permanece disponível; o mapeamento temporário na porta 15432 foi removido ao final, restaurando o serviço sem porta publicada e preservando o volume de dados. A revisão final de qualidade, documentação e execução do ambiente continua pendente. Sem commit ou push.
 
+### 08/12/2026 — Revisão final de qualidade, segurança e execução
+
+**Ferramenta:** Codex.
+
+**Categoria:** Revisão / Correções / Infraestrutura / Testes / Documentação.
+
+**Contribuição:** Revisão dos endpoints, schemas, autenticação, transações, histórico, integridade e execução após o commit 78babe8. Correção do eco de dados de entrada/contexto em 422, tradução de mensagens comuns e publicação do formato seguro no OpenAPI. Tratamento genérico de erros internos/banco, preservando status de negócio e cabeçalhos; middleware de contenção evita propagar mensagens inesperadas ao servidor. Validação de identificador JWT no limite INTEGER antes de consulta. Ocultação da URL em configurações, limites de conexão/bloqueio, testes permanentes de login e regressões de segurança. Adição da imagem/API ao Compose com usuário sem root, migrations na inicialização, health checks e portas configuráveis. URL compartilhada por API/Alembic com overrides de host/porta sem reconstruir credenciais. Atualizados README, arquitetura, banco, decisões 020/021 e backlog de revisão/entrega.
+
+**Arquivos afetados:** `.env.example`, `.gitignore`, `docker-compose.yml`, `backend/Dockerfile`, `backend/.dockerignore`, `backend/alembic/env.py`, `backend/app/main.py`, `backend/app/core/config.py`, `backend/app/core/security.py`, `backend/app/core/errors.py`, `backend/app/db/session.py`, routers de salas/reservas, `backend/app/schemas/error.py`, `backend/tests/test_api_errors.py`, `backend/tests/test_auth_schemas.py`, testes de configuração/segurança e README/documentos de arquitetura, banco, decisões e tarefas. O `.env` local recebeu apenas API_PORT=8001 e permanece ignorado pelo Git.
+
+**Validação:** 63 testes direcionados passaram inicialmente. Suíte completa com PostgreSQL: 380 aprovados em 48,97 segundos. Após fortalecer a contenção de falhas inesperadas, nova execução completa: **380 testes aprovados em 54,68 segundos**, incluindo 30 casos novos. `pip check` passou no host e na imagem construída a partir das dependências existentes. Build e inicialização pelo Compose concluídos; API/banco saudáveis, UID 10001, revisão 0003 (head), `alembic check` sem diferenças, READ COMMITTED, America/Fortaleza e lock_timeout de 5s confirmados no container. Revisadas três FKs NO ACTION e quatro índices de reservas; planos diagnósticos comprovaram caminhos indexados sem benchmark de carga. Histórico incremental revisado; somente .env.example entre arquivos de ambiente versionados; `git diff --check` sem erros.
+
+**Teste HTTP real:** Cadastro/login, criação de sala/reserva, listagem, disponibilidade, cancelamento, desativação e redação de erros verificados contra a API Docker. Criadas duas contas, sala e reserva temporárias com identificador UUID; removidos exclusivamente esses registros ao final e verificada a limpeza. Após a atualização final da imagem, revalidados raiz, Swagger, OpenAPI, validação redigida, JSON malformado e 404 em português. Nenhuma senha ou token real foi impresso nos resultados.
+
+**Efeitos e limitações:** Porta padrão do PostgreSQL 55439 voltou a estar disponível e foi restaurada sem override temporário. Como 8000 estava ocupada, o serviço existente foi preservado e a API local foi configurada em 8001. O backend aplicou as migrations existentes ao schema de uso da API, confirmado em 0003; nenhuma migration de versão foi criada ou reescrita. Dependências e versões existentes foram preservadas. API e banco permanecem em execução para a desenvolvedora. A revisão não representa pentest, auditoria externa de vulnerabilidades ou teste de carga. Replicação de APIs exige coordenação separada de migrations. O backend está preparado para revisão humana e commit; nenhum commit, push ou publicação foi realizado pela IA.
+
 ## 5. Modelo de registro
 
 ### DD/MM/AAAA — Título da atividade

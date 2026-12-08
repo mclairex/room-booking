@@ -7,6 +7,7 @@ from app.core.dependencies import get_current_user, require_admin
 from app.db.session import get_db
 from app.models.room import Room
 from app.schemas.availability import AvailabilityQuery, AvailabilityResponse
+from app.schemas.error import ValidationErrorResponse
 from app.schemas.room import RoomCreate, RoomResponse
 from app.services.availability import get_room_availability
 from app.services.room import (
@@ -39,7 +40,7 @@ router = APIRouter(prefix="/rooms", tags=["Salas"])
         200: {"description": "Disponibilidade da sala na data consultada."},
         401: {"description": "Credenciais de autenticação ausentes ou inválidas."},
         404: {"description": "Sala não encontrada."},
-        422: {"description": "Identificador ou data inválidos."},
+        422: {"model": ValidationErrorResponse, "description": "Identificador ou data inválidos."},
     },
 )
 def read_room_availability(

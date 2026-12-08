@@ -24,9 +24,9 @@ Prioridade: P0
 - [x] Consolidar a documentação de requisitos.
 - [x] Documentar a modelagem de dados aprovada em `docs/database.md`.
 - [x] Alinhar os modelos e o schema com os atributos aprovados.
-- [ ] Validar a arquitetura proposta.
-- [ ] Definir os contratos dos endpoints.
-- [ ] Definir as estratégias de concorrência.
+- [x] Validar a arquitetura proposta para o backend.
+- [x] Definir os contratos dos endpoints obrigatórios.
+- [x] Definir as estratégias de concorrência.
 
 ### Fase 02 — Configuração do ambiente
 
@@ -61,7 +61,7 @@ Prioridade: P0
 - [x] Documentar o endpoint de cadastro no OpenAPI/Swagger, incluindo respostas 201, 409 e 422.
 - [x] Implementar e executar testes de schemas de cadastro, hash, serviço e endpoint de cadastro.
 - [x] Implementar o schema de entrada do login (`UserLogin`), com verificações diretas de validação.
-- [ ] Criar testes automatizados permanentes para o schema de login.
+- [x] Criar testes automatizados permanentes para o schema de login.
 - [x] Implementar e testar a verificação de credenciais no serviço de autenticação.
 - [x] Implementar e documentar `POST /auth/login` com respostas 200, 401 e 422 e testes HTTP.
 - [x] Implementar autenticação.
@@ -72,7 +72,7 @@ Prioridade: P0
 - [x] Implementar a dependência de controle de papéis (`require_admin`), com testes.
 - [x] Definir e implementar o provisionamento de administradores por comando local, com testes.
 - [x] Impedir elevação indevida de privilégios pelo cadastro público e promoção automática no provisionamento.
-- [ ] Implementar testes de autenticação e autorização.
+- [x] Implementar testes de autenticação e autorização.
 
 Validação do cadastro: 29 testes passaram na execução conjunta de `test_auth_api.py`, `test_auth_service.py`, `test_security.py` e `test_user_schemas.py`. O schema de login foi verificado diretamente quanto à normalização do e-mail, preservação da senha, omissão da senha em `repr` e rejeição de entradas inválidas; essas verificações ainda não estão em um arquivo de testes. Login HTTP, JWT e autorização permanecem pendentes. O cadastro público rejeita o campo `role` e o serviço atribui `user`; a validação de permissões nas rotas ainda não foi implementada.
 
@@ -171,15 +171,17 @@ Validação da disponibilidade: `GET /rooms/{room_id}/availability?date=AAAA-MM-
 
 Prioridade: P0
 
-- [ ] Revisar validações dos endpoints.
-- [ ] Padronizar respostas de erro.
-- [ ] Revisar códigos HTTP.
-- [ ] Revisar autenticação e autorização.
-- [ ] Revisar integridade referencial.
-- [ ] Revisar o controle de concorrência.
-- [ ] Validar os testes automatizados.
-- [ ] Revisar exposição de informações sensíveis.
+- [x] Revisar validações dos endpoints.
+- [x] Padronizar respostas de erro.
+- [x] Revisar códigos HTTP.
+- [x] Revisar autenticação e autorização.
+- [x] Revisar integridade referencial.
+- [x] Revisar o controle de concorrência.
+- [x] Validar os testes automatizados.
+- [x] Revisar exposição de informações sensíveis.
 - [x] Validar execução e reversão das migrations em schemas PostgreSQL isolados.
+
+Revisão final: corrigido o eco de entradas/contexto em respostas 422, com mensagens em português e preservação de `detail`, status e cabeçalhos. JWT rejeita identificadores fora do INTEGER antes de consultar o banco. URL de conexão omitida de repr/dump e prazos operacionais validados. Incluídos testes permanentes do login e regressões de sigilo/erros. A suíte completa final totalizou **380 testes aprovados em 54,68 segundos**; `pip check` passou no host e no container. Revisadas três FKs NO ACTION e caminhos de índices para as consultas, sem benchmark de carga. Confirmados os protocolos de concorrência existentes. A revisão cobre o backend local do desafio, sem auditoria externa de dependências ou teste de invasão.
 
 ### Fase 08 — Funcionalidades complementares
 
@@ -201,17 +203,19 @@ Prioridade: P2/P3
 
 Prioridade: P0
 
-- [ ] Revisar a documentação dos endpoints.
-- [ ] Elaborar instruções de execução.
-- [ ] Elaborar instruções de execução dos testes.
-- [ ] Consolidar as decisões arquiteturais.
-- [ ] Documentar a estratégia de concorrência.
-- [ ] Documentar limitações e trade-offs.
-- [ ] Consolidar o registro de utilização de IA.
-- [ ] Validar a execução por Docker Compose.
-- [ ] Revisar o histórico de commits.
-- [ ] Revisar o README.
-- [ ] Preparar a entrega final.
+- [x] Revisar a documentação dos endpoints.
+- [x] Elaborar instruções de execução.
+- [x] Elaborar instruções de execução dos testes.
+- [x] Consolidar as decisões arquiteturais.
+- [x] Documentar a estratégia de concorrência.
+- [x] Documentar limitações e trade-offs.
+- [x] Consolidar o registro das contribuições de IA documentadas.
+- [x] Validar a execução por Docker Compose.
+- [x] Revisar o histórico de commits.
+- [x] Revisar o README.
+- [x] Preparar os artefatos técnicos da entrega do backend.
+
+Execução final validada com PostgreSQL em 127.0.0.1:55439 e API em 127.0.0.1:8001, pois a porta 8000 pertence a outro serviço preservado. O `.env` local recebeu somente API_PORT=8001. API e banco saudáveis; imagem sem segredos e processo UID 10001. Inicialização aplicou a revisão existente 0003; `alembic current/check` confirmou head e ausência de diferenças. O teste HTTP real percorreu cadastro, login, sala, reserva, listagem, disponibilidade, cancelamento e desativação; os registros de UUID temporário foram removidos. Nova verificação na imagem final confirmou redação de erros e OpenAPI. Histórico incremental revisado sem reescrita. Nenhum commit ou push realizado pela IA nesta revisão; a desenvolvedora mantém a revisão humana e a publicação da entrega.
 
 ## 4. Rastreabilidade das regras de negócio
 

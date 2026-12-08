@@ -144,7 +144,7 @@ def test_decode_access_token_requires_claims(token_settings, valid_token_payload
         decode_access_token(token)
 
 
-@pytest.mark.parametrize("subject", [None, 42, "joao@example.com", "1.5", "", "042"])
+@pytest.mark.parametrize("subject", [None, 42, "joao@example.com", "1.5", "", "042", "0", "-1", "2147483648", "9" * 100])
 def test_decode_access_token_rejects_invalid_subject(
     token_settings, valid_token_payload, subject
 ):
