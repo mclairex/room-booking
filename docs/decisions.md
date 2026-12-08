@@ -267,7 +267,7 @@ O fluxo exige manter as branches sincronizadas e validar as alterações antes d
 
 ## ADR-010 — Configuração inicial do JWT
 
-**Status:** Configuração, geração, validação, login HTTP, identificação do usuário e dependência de autorização administrativa implementados; provisionamento de administradores pendente.
+**Status:** Configuração, geração, validação, login HTTP, identificação do usuário e dependência de autorização administrativa implementados. Provisionamento definido na ADR-011.
 
 ### Contexto
 
@@ -299,11 +299,37 @@ Quem conhece a chave HS256 pode emitir tokens; sua troca invalida os tokens assi
 
 `require_admin` reutiliza `get_current_user` e exige o papel `admin` do registro atual do banco, retornando 403 para usuários autenticados sem essa permissão. O papel não é obtido do token; uma alteração no banco afeta as requisições seguintes mesmo com o mesmo JWT. Uma dependência específica é suficiente para os dois papéis fixos; não foi introduzido um sistema genérico de permissões. A integração dessa autorização às operações administrativas de salas ocorrerá na implementação dessas rotas.
 
+## ADR-011 — Provisionamento de administradores por comando local
+
+**Status:** Implementada.
+
+### Contexto
+
+O cadastro público deve criar somente usuários comuns, mas as operações administrativas exigem uma forma de provisionar contas `admin`.
+
+### Decisão
+
+Disponibilizar `python -m app.cli create-admin --name ... --email ...` a operadores com acesso ao ambiente da aplicação e ao banco configurado. Solicitar senha e confirmação com `getpass`, cancelando se a entrada oculta não for suportada. Usar `UserCreate` para validação e uma operação específica `create_admin_user` que reutiliza a mesma persistência transacional e hash Argon2id do cadastro. O papel do cadastro público permanece fixo em `user`. E-mails existentes são rejeitados sem promoção ou troca de senha.
+
+### Justificativa
+
+O comando não expõe uma rota pública de criação de administradores, dispensa uma senha padrão no repositório e evita incluir a senha no histórico de comandos. Um helper privado compartilha a gravação entre cadastro público e provisionamento, sem aceitar papéis arbitrários nos schemas HTTP.
+
+### Alternativas consideradas
+
+- Endpoint público com parâmetro de papel: permitiria elevação indevida de privilégios.
+- Seed com senha fixa: distribuiria credenciais conhecidas.
+- SQL manual: exigiria gerar o hash separadamente e repetiria validações fora da aplicação.
+- Promover automaticamente um e-mail existente: alteraria privilégios de uma conta sem uma operação explícita de promoção.
+
+### Trade-offs
+
+É necessário acesso confiável ao ambiente para executar o comando. O comando cria contas novas; não implementa promoção, rebaixamento ou troca de senhas. Nome e e-mail podem aparecer no histórico de comandos, mas a senha não é aceita como argumento. O código de saída é 0 no sucesso e 1 nas falhas tratadas; erros de uso dos argumentos seguem o comportamento do argparse. Não foi criado um administrador no banco de uso da aplicação nesta implementação.
+
 ## Decisões pendentes
 
 - Estratégia definitiva de controle de concorrência.
 - Contrato temporal de entrada e saída da API, usando o fuso já aprovado.
-- Provisionamento inicial de administradores.
 - Formato padronizado de erros.
 - Estratégia de paginação.
 - Comportamento da consulta de disponibilidade para salas inativas.

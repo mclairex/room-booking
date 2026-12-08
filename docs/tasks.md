@@ -70,8 +70,8 @@ Prioridade: P0
 - [x] Implementar e testar a geração do JWT com `sub`, `iat` e `exp`.
 - [x] Implementar geração e validação de JWT.
 - [x] Implementar a dependência de controle de papéis (`require_admin`), com testes.
-- [ ] Definir o provisionamento de administradores.
-- [ ] Impedir elevação indevida de privilégios.
+- [x] Definir e implementar o provisionamento de administradores por comando local, com testes.
+- [x] Impedir elevação indevida de privilégios pelo cadastro público e promoção automática no provisionamento.
 - [ ] Implementar testes de autenticação e autorização.
 
 Validação do cadastro: 29 testes passaram na execução conjunta de `test_auth_api.py`, `test_auth_service.py`, `test_security.py` e `test_user_schemas.py`. O schema de login foi verificado diretamente quanto à normalização do e-mail, preservação da senha, omissão da senha em `repr` e rejeição de entradas inválidas; essas verificações ainda não estão em um arquivo de testes. Login HTTP, JWT e autorização permanecem pendentes. O cadastro público rejeita o campo `role` e o serviço atribui `user`; a validação de permissões nas rotas ainda não foi implementada.
@@ -89,6 +89,8 @@ Validação do login HTTP: sete novos casos verificam a emissão de um JWT váli
 Validação da identificação do usuário: `get_current_user` lê o Bearer token, valida o JWT e consulta o usuário no PostgreSQL. `GET /auth/me` retorna somente os campos de `UserResponse`. Nove novos casos cobrem sucesso, cabeçalho ausente ou inválido, assinatura alterada, expiração, usuário inexistente e usuário removido após a emissão. A suíte completa totalizou 90 testes aprovados. A rota protegida e o esquema HTTP Bearer estão documentados no OpenAPI; controle de papéis e provisionamento de administradores continuam pendentes.
 
 Validação da autorização por papel: `require_admin` depende de `get_current_user` e consulta o papel atual retornado do banco, liberando `admin` e rejeitando `user` com 403. Cinco novos casos HTTP, usando uma rota criada somente na aplicação de testes, cobrem acesso administrativo, bloqueio de usuário comum, ausência ou invalidade de token e perda da permissão após mudança de papel com o mesmo token. A suíte completa totalizou 95 testes aprovados, incluindo PostgreSQL. Nenhuma rota administrativa de produção foi criada neste incremento; a dependência será aplicada às operações de salas. O provisionamento de administradores continua pendente.
+
+Validação do provisionamento: `python -m app.cli create-admin` recebe nome e e-mail por argumentos e solicita a senha duas vezes com entrada oculta. A criação de `admin` reutiliza a persistência transacional e o hash Argon2id do cadastro, mas o endpoint público continua fixando o papel `user`. O comando rejeita e-mails já cadastrados sem alterar o papel nem a senha de contas existentes. Nove novos testes cobrem sucesso com login, senhas divergentes, entradas inválidas, duplicidade, interrupção da entrada, ausência de entrada oculta e falha de banco sem exposição de detalhes. A suíte completa totalizou 104 testes aprovados, incluindo PostgreSQL. Nenhum administrador foi criado no banco de uso da aplicação durante esta etapa. Os testes dedicados do schema de login e o registro consolidado das contribuições de IA ainda estão pendentes.
 
 ### Fase 04 — Gerenciamento de salas
 

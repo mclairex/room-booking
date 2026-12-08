@@ -32,11 +32,19 @@ def authenticate_user(db: Session, data: UserLogin) -> User:
 
 
 def register_user(db: Session, data: UserCreate) -> User:
+    return _create_user(db, data, UserRole.user)
+
+
+def create_admin_user(db: Session, data: UserCreate) -> User:
+    return _create_user(db, data, UserRole.admin)
+
+
+def _create_user(db: Session, data: UserCreate, role: UserRole) -> User:
     user = User(
         name=data.name,
         email=str(data.email),
         password_hash=hash_password(data.password),
-        role=UserRole.user.value,
+        role=role.value,
     )
 
     try:

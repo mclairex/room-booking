@@ -101,7 +101,7 @@ Armazena os usuários, os hashes das senhas e os papéis de acesso.
 #### Pendências
 
 - Definir a política exata de normalização do e-mail e utilizá-la de forma consistente no cadastro e no login.
-- Definir o provisionamento inicial de administradores.
+- Provisionamento de administradores por comando local `python -m app.cli create-admin`, conforme ADR-011. O comando cria uma conta nova e rejeita e-mails existentes sem promover usuários.
 
 ### 4.2. rooms
 
@@ -431,7 +431,7 @@ Continuam pendentes a exclusion constraint de R1, os bloqueios transacionais de 
 
 - [x] Alinhar models, migrations e banco com os atributos aprovados.
 - [ ] Definir a normalização de e-mail.
-- [ ] Definir o provisionamento inicial de administradores.
+- [x] Definir o provisionamento inicial de administradores por comando local (ADR-011).
 - [x] Aprovar Teresina/Piauí como localidade de negócio e configurar `America/Fortaleza` como identificador IANA.
 - [ ] Definir o contrato temporal da API.
 - [ ] Validar a criação da extensão `btree_gist`.

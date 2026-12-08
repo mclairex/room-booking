@@ -26,7 +26,7 @@ O projeto utiliza uma estrutura Monorepo, mantendo backend, frontend e documenta
 
 ## Status
 
-Projeto em desenvolvimento. A aplicação inicial, os modelos e as migrations do schema principal estão disponíveis. O cadastro com Argon2id, o login HTTP, as funções de geração e validação de JWT, a identificação do usuário em rotas protegidas e a dependência de autorização administrativa estão implementados. O provisionamento de administradores e os serviços de salas e reservas permanecem pendentes. A dependência administrativa será aplicada às futuras operações de salas.
+Projeto em desenvolvimento. A aplicação inicial, os modelos e as migrations do schema principal estão disponíveis. O cadastro com Argon2id, o login HTTP, as funções de geração e validação de JWT, a identificação do usuário em rotas protegidas, a dependência de autorização administrativa e o comando de provisionamento de administradores estão implementados. Os serviços de salas e reservas permanecem pendentes. A dependência administrativa será aplicada às futuras operações de salas.
 
 ## Execução local — Windows / PowerShell
 
@@ -61,6 +61,16 @@ Set-Location backend
 Acesse `http://127.0.0.1:8000/docs`. O arquivo `.env` é sempre lido da raiz do repositório, independentemente do diretório de execução.
 
 O fuso de negócio é o de Teresina/Piauí, representado pelo identificador IANA `America/Fortaleza`. A aplicação, suas conexões e o serviço PostgreSQL do Compose usam esse fuso. `America/Teresina` não é um identificador válido.
+
+## Provisionamento de administradores
+
+Com o banco configurado e as migrations aplicadas, execute em `backend/`:
+
+```powershell
+.\.venv\Scripts\python.exe -m app.cli create-admin --name "João Silva" --email "joao@example.com"
+```
+
+O comando solicita e confirma a senha sem exibi-la no terminal e armazena somente o hash Argon2id. Não informe a senha como argumento. Se o terminal não suportar entrada oculta, a operação é cancelada. O nome e o e-mail seguem a validação do cadastro, e a senha deve ter pelo menos oito caracteres. Escolha um e-mail ainda não cadastrado: o comando rejeita duplicatas e não promove nem altera contas existentes. Ele retorna código 0 no sucesso e 1 nas falhas tratadas. Use as credenciais criadas no endpoint normal de login. O cadastro público continua criando apenas usuários com papel `user`.
 
 ## Testes
 
