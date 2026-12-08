@@ -171,6 +171,46 @@ A inclusão de uma ferramenta nesta seção não significa que ela já tenha sid
 
 **Limitações e ambiente:** Testes executados com override temporário na porta 15432, removido após a execução, devolvendo o serviço ao estado inicial sem porta publicada. A configuração versionada foi preservada. R7 e o protocolo de concorrência com a criação de reservas permanecem pendentes. Não foram implementados reativação, migrations, commits ou pushes.
 
+### 08/12/2026 — Proposta para criação de reservas
+
+**Ferramenta:** Codex.
+
+**Categoria:** Planejamento / Revisão / Documentação.
+
+**Contribuição:** Revisão dos requisitos, arquitetura, propostas de persistência e implementação existente após o commit `451db58`. Elaboração da ADR-016 como proposta de contrato HTTP, tratamento temporal, migration, bloqueios e cenários de teste de criação de reservas. Consulta à documentação oficial do PostgreSQL 16 para intervalos, isolamento e referência temporal.
+
+**Arquivos afetados:** `docs/decisions.md` e `docs/ai-usage.md`.
+
+**Validação e limitações:** Revisão documental e `git diff --check`; nenhum teste de código foi executado nesta etapa. Nenhuma implementação, migration ou alteração do banco foi realizada. A proposta aguarda aprovação por envolver decisões arquiteturais significativas, conforme o fluxo do `AGENTS.md`.
+
+### 08/12/2026 — Criação de reservas e concorrência PostgreSQL
+
+**Ferramenta:** Codex.
+
+**Categoria:** Implementação / Revisão / Testes / Documentação.
+
+**Objetivo e contribuição:** Implementação da ADR-016 após autorização da desenvolvedora. Criação de schemas, serviço e `POST /reservations`, com responsável derivado da autenticação, validações temporais e regras R1, R2, R3, R4, R5 e R7. Criação da migration 0003 com `btree_gist`, exclusion constraint e índice parcial. Configuração explícita de READ COMMITTED e bloqueios na ordem usuário → sala; ajuste da desativação para bloquear e reler o registro. Referência temporal com `clock_timestamp()` após a espera, rollback e tratamento específico de conflitos/falhas temporárias.
+
+**Arquivos afetados:** `backend/app/schemas/reservation.py`, `backend/app/services/reservation.py`, `backend/app/routers/reservation.py`, `backend/app/main.py`, `backend/app/models/reservation.py`, `backend/app/services/room.py`, `backend/app/db/session.py`, `backend/alembic/versions/20261208_0003_reservation_concurrency.py`, os quatro arquivos `backend/tests/test_reservation_*.py`, `README.md`, `docs/architecture.md`, `docs/database.md`, `docs/decisions.md`, `docs/tasks.md` e este registro.
+
+**Validação:** Execução inicial direcionada com 62 testes aprovados; execução direcionada de banco/HTTP/concorrência com 28 aprovados; suíte completa com 242 aprovados. Após reforçar a rejeição de timestamps numéricos enviados como texto, nova execução completa: **243 testes aprovados em 38,06 segundos**, incluindo 52 novos casos. Oito casos usam conexões PostgreSQL independentes, eventos e observação de bloqueios reais, cobrindo R1 por serviço e inserções diretas, R5 em salas diferentes, R7 nas duas ordens, releitura de cache antigo, avanço do relógio durante espera e timeout real. Testados upgrade/downgrade, preservação da extensão compartilhada, recusa de dados sobrepostos preexistentes e consistência com o metadata. `git diff --check` sem erros de whitespace.
+
+**Limitações e ambiente:** Testes em schemas isolados, com override temporário na porta 15432 devido à restrição local já documentada. O mapeamento foi removido e o serviço devolvido ao estado inicial sem porta publicada. A extensão compartilhada `btree_gist` permanece em `public`, conforme a política da migration; a revisão 0003 não foi aplicada ao schema de uso da aplicação. Não foram provocados todos os tipos de falha transitória tratados pelo código. Os limites de espera em produção são os configurados no PostgreSQL. Listagem, cancelamento, R6 e disponibilidade não foram implementados neste incremento. Nenhum commit ou push realizado.
+
+### 08/12/2026 — Listagem de reservas e mensagens de validação
+
+**Ferramenta:** Codex.
+
+**Categoria:** Implementação / Revisão / Testes / Documentação.
+
+**Objetivo e contribuição:** Atendimento à solicitação de melhorar o texto visível nos erros de datas e avançar para a listagem. Mensagens específicas em português para formato inválido e fuso ausente, com exemplo e sem prefixo genérico de validação. Implementação de `GET /reservations`, página com metadados e isolamento de itens/total por usuário; filtros administrativos por sala, usuário e datas do calendário de negócio. Definição do contrato e trade-offs na ADR-017.
+
+**Arquivos afetados neste incremento:** `backend/app/schemas/reservation.py`, `backend/app/services/reservation.py`, `backend/app/routers/reservation.py`, `backend/tests/test_reservation_api.py`, `README.md`, `docs/tasks.md`, `docs/decisions.md` e este registro. As alterações anteriores ainda presentes na árvore de trabalho foram preservadas, inclusive a edição paralela do comentário inicial da migration 0002.
+
+**Validação:** Testes direcionados de schemas e HTTP: 78 aprovados. Após incluir a verificação de rebaixamento de papel, suíte completa com PostgreSQL em schemas isolados: **281 testes aprovados em 39,92 segundos**, incluindo 38 novos casos. Cobertura de mensagens retornadas no HTTP, dados de outros usuários e total, lista vazia, ordenação com empate, paginação, filtros combinados e separados, fronteiras de dia e interseção, autenticação, parâmetros inválidos e papel atual com o mesmo token. `git diff --check` sem erros de whitespace.
+
+**Limitações e ambiente:** Porta temporária 15432 removida após os testes, devolvendo o serviço ao estado inicial sem porta publicada. Nenhuma alteração adicional de migration ou do isolamento transacional. Contagem e itens são lidos por consultas separadas, podendo refletir instantes diferentes sob escritas concorrentes. A API fornece as mensagens; uma futura interface poderá apresentá-las ou adaptá-las. Cancelamento, R6 e disponibilidade seguem pendentes. Sem commit ou push.
+
 ## 5. Modelo de registro
 
 ### DD/MM/AAAA — Título da atividade

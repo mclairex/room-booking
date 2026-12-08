@@ -130,21 +130,27 @@ Prioridade: P0
 
 - [x] Implementar a entidade de reservas.
 - [x] Criar a migration de reservas.
-- [ ] Implementar criação de reservas.
-- [ ] Implementar prevenção de sobreposição de horários.
-- [ ] Implementar controle de concorrência.
-- [ ] Implementar validação de horários passados.
-- [ ] Implementar validação de duração.
-- [ ] Implementar validação do horário de funcionamento.
-- [ ] Implementar limite de reservas futuras por usuário.
-- [ ] Implementar restrição de reservas em salas inativas.
-- [ ] Implementar listagem de reservas.
-- [ ] Implementar filtros administrativos.
-- [ ] Implementar paginação.
+- [x] Implementar criação de reservas.
+- [x] Implementar prevenção de sobreposição de horários.
+- [x] Implementar controle de concorrência da criação e da desativação de salas.
+- [x] Implementar validação de horários passados.
+- [x] Implementar validação de duração.
+- [x] Implementar validação do horário de funcionamento.
+- [x] Implementar limite de reservas futuras por usuário.
+- [x] Implementar restrição de reservas em salas inativas.
+- [x] Implementar testes de criação, migrations e concorrência para R1, R2, R3, R4, R5 e R7.
+- [x] Implementar listagem de reservas.
+- [x] Implementar filtros administrativos.
+- [x] Implementar paginação.
+- [x] Aplicar e testar o escopo de acesso na listagem, inclusive no total da página.
 - [ ] Implementar cancelamento de reservas.
 - [ ] Implementar validação da antecedência de cancelamento.
 - [ ] Implementar controle de permissões.
 - [ ] Implementar testes das regras de negócio.
+
+Validação da criação de reservas: `POST /reservations` cria reservas do usuário autenticado, incluindo administradores, com validações temporais, conflito de agenda, limite de três futuras e rejeição de salas inativas. A revisão 0003 adiciona exclusion constraint GiST e índice parcial. Os serviços usam READ COMMITTED, bloqueios usuário → sala e relógio do banco após a espera. A suíte completa totalizou 243 testes aprovados, incluindo 52 novos casos e oito testes de concorrência/bloqueios com conexões PostgreSQL independentes. O teste de timeout é real; os demais SQLSTATE transitórios são tratados, mas não foram todos provocados. Listagem, cancelamento, R6 e disponibilidade seguem pendentes. A migration foi validada em schemas isolados, sem atualizar a revisão do schema de uso da aplicação.
+
+Validação da listagem de reservas: `GET /reservations` retorna página com `items`, `total`, `page` e `page_size`, ordenada por início e ID. Usuários comuns veem apenas suas reservas; administradores consultam todas e combinam filtros por sala, usuário e datas inclusivas no fuso de negócio. Os filtros selecionam reservas que intersectam o período. As mensagens de data da criação agora orientam o preenchimento em português, com exemplo e tratamento específico para fuso ausente. A suíte completa totalizou 281 testes aprovados, incluindo 38 novos casos de mensagens HTTP, privacidade, filtros, paginação, limites temporais e mudança de papel com o mesmo token. Nenhuma migration adicional. Cancelamento, R6 e disponibilidade permanecem pendentes.
 
 ### Fase 06 — Disponibilidade
 
@@ -207,13 +213,13 @@ Prioridade: P0
 
 | Regra | Implementação | Testes |
 |---|---|---|
-| R1 — Sobreposição e concorrência | Pendente | Pendente |
-| R2 — Horários passados | Pendente | Pendente |
-| R3 — Duração da reserva | CHECK implementada; validação HTTP pendente | Limites de 30 minutos e 4 horas e valores inválidos testados no PostgreSQL |
-| R4 — Horário de funcionamento | Pendente | Pendente |
-| R5 — Limite de reservas | Pendente | Pendente |
+| R1 — Sobreposição e concorrência | Exclusion constraint e tratamento de conflito HTTP | Inserções concorrentes pelo serviço e diretas; adjacentes e canceladas permitidas |
+| R2 — Horários passados | Relógio PostgreSQL após os bloqueios | HTTP e avanço do relógio durante espera real |
+| R3 — Duração da reserva | CHECK e schema HTTP implementados | Limites de 30 minutos e 4 horas e valores inválidos |
+| R4 — Horário de funcionamento | Validação no fuso America/Fortaleza | Limites 07:00/20:00, mesmo dia e offsets equivalentes |
+| R5 — Limite de reservas | Bloqueio de usuário antes da contagem | Limite por papel, exclusões da contagem e duas criações simultâneas em salas diferentes |
 | R6 — Antecedência de cancelamento | Pendente | Pendente |
-| R7 — Sala inativa | Pendente | Pendente |
+| R7 — Sala inativa | Bloqueio e releitura da sala em criação/desativação | Rejeição HTTP, cache antigo e concorrência nas duas ordens |
 
 ## 5. Critérios de conclusão
 

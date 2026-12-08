@@ -26,7 +26,7 @@ O projeto utiliza uma estrutura Monorepo, mantendo backend, frontend e documenta
 
 ## Status
 
-Projeto em desenvolvimento. A aplicação inicial, os modelos e as migrations do schema principal estão disponíveis. O cadastro com Argon2id, o login HTTP, as funções de geração e validação de JWT, a identificação do usuário em rotas protegidas, a dependência de autorização administrativa e o comando de provisionamento de administradores estão implementados. Cadastro, edição e desativação de salas estão disponíveis em `POST /rooms`, `PUT /rooms/{room_id}` e `PATCH /rooms/{room_id}/deactivate`, restritos a administradores, e a listagem em `GET /rooms`, para usuários e administradores autenticados. Os serviços de reservas e suas regras de concorrência permanecem pendentes.
+Projeto em desenvolvimento. Cadastro, login JWT, identificação de usuários, autorização administrativa e provisionamento de administradores estão implementados. O gerenciamento de salas oferece cadastro, listagem, edição e desativação. A criação de reservas está disponível em `POST /reservations`, com regras R1, R2, R3, R4, R5 e R7 e testes de concorrência PostgreSQL. `GET /reservations` oferece listagem paginada, restrita às próprias reservas para usuários comuns, e filtros administrativos. Cancelamento (R6) e disponibilidade permanecem pendentes.
 
 ## Execução local — Windows / PowerShell
 
@@ -97,7 +97,39 @@ Administradores podem executar `PUT /rooms/{room_id}` com token Bearer e o mesmo
 
 ## Desativação de salas
 
-Administradores podem executar `PATCH /rooms/{room_id}/deactivate` com token Bearer, sem corpo de requisição. Retorna 200 com a sala e `is_active: false`, preservando os demais dados e todas as reservas existentes, inclusive seus status. Repetir a operação retorna a sala inativa com 200. A sala continua aparecendo na listagem. Credenciais inválidas retornam 401, usuários comuns recebem 403, sala inexistente retorna 404 e ID inválido retorna 422. Não há operação de reativação. A regra R7, que impede novas reservas em salas inativas, ainda será implementada no serviço de reservas junto ao controle de concorrência.
+Administradores podem executar `PATCH /rooms/{room_id}/deactivate` com token Bearer, sem corpo de requisição. Retorna 200 com a sala e `is_active: false`, preservando os demais dados e todas as reservas existentes, inclusive seus status. Repetir a operação retorna a sala inativa com 200. A sala continua aparecendo na listagem. Credenciais inválidas retornam 401, usuários comuns recebem 403, sala inexistente retorna 404 e ID inválido retorna 422. Não há operação de reativação. A regra R7 é garantida pelos serviços de criação de reservas e desativação, que coordenam o acesso à sala por bloqueio transacional.
+
+## Criação de reservas
+
+Após aplicar as migrations, execute `POST /reservations` com token Bearer de usuário ou administrador:
+
+```json
+{
+  "room_id": 1,
+  "start_at": "2030-01-02T09:00:00-03:00",
+  "end_at": "2030-01-02T10:00:00-03:00"
+}
+```
+
+Substitua a sala e as datas por valores disponíveis e futuros. O responsável é o usuário autenticado; não envie `user_id` ou `status`. Datas exigem formato ISO 8601 com offset ou `Z`; a resposta 201 usa UTC e status `active`. A reserva deve durar entre 30 minutos e 4 horas e ocorrer no mesmo dia entre 07:00 e 20:00, no fuso de Teresina (`America/Fortaleza`). Não são permitidos início no passado, sala inativa, sobreposição de reservas ativas ou mais de três reservas ativas futuras por usuário. Reservas adjacentes são permitidas. Administradores seguem as mesmas regras de criação.
+
+A API retorna 401 para credenciais inválidas, 404 para sala inexistente, 409 para sobreposição, sala inativa ou limite atingido, 422 para dados/período inválidos e 503 para falha temporária de bloqueio/transação. Não há repetição automática. Os contratos estão no Swagger (`/docs`).
+
+A migration `0003` instala `btree_gist` em `public`, cria a exclusion constraint contra sobreposição e um índice parcial por usuário/início. Execute `python -m alembic upgrade head` em `backend/`, com o ambiente virtual e a conexão configurados. A role precisa de permissão para instalar a extensão; dados ativos já sobrepostos impedem a migration, sem exclusão automática. Uma extensão preexistente em outro schema exige alinhamento antes do upgrade. O downgrade preserva a extensão compartilhada.
+
+O serviço usa READ COMMITTED e bloqueia usuário e sala nessa ordem até o commit/rollback. A desativação também bloqueia e relê a sala. O relógio é consultado após a espera por bloqueios. R1 possui garantia na constraint do banco; R5 e R7 dependem do protocolo seguido pelos serviços. Detalhes e trade-offs estão na ADR-016 de [docs/decisions.md](docs/decisions.md).
+
+## Listagem de reservas
+
+Execute `GET /reservations` com token Bearer. Usuários comuns veem somente as próprias reservas; administradores veem todas. A consulta inclui reservas ativas, canceladas e passadas, ordenadas por `start_at` e, em caso de empate, `id`, ambos crescentes. Os campos dos itens seguem `ReservationResponse`, com datas em UTC.
+
+Os parâmetros `page` (padrão 1) e `page_size` (padrão 20, entre 1 e 100) controlam a paginação. A resposta 200 contém `items`, `total`, `page` e `page_size`. O total considera somente as reservas visíveis que atendem aos filtros. Uma página sem resultados retorna `items: []`, mantendo o total; não retorna 404.
+
+Administradores podem combinar `room_id`, `user_id`, `date_from` e `date_to`. As datas usam `AAAA-MM-DD` e incluem os dias inicial e final inteiros no fuso `America/Fortaleza`. Retornam reservas com algum trecho no período, incluindo as que começaram antes dele. Os limites podem ser usados separadamente. Por exemplo: `GET /reservations?room_id=1&date_from=2030-01-02&date_to=2030-01-03&page=1&page_size=20`. IDs sem correspondência retornam página vazia. A data final deve ser igual ou posterior à inicial e anterior a 31/12/9999.
+
+Filtros enviados por usuários comuns retornam 403; eles podem usar apenas paginação. Credenciais inválidas retornam 401 e parâmetros inválidos ou desconhecidos retornam 422. O papel é consultado no banco a cada requisição. A contagem e a busca dos itens são consultas separadas sob READ COMMITTED; alterações concorrentes podem fazer o total refletir um instante ligeiramente anterior à página. Nenhuma migration adicional é necessária para esta listagem.
+
+Mensagens de validação de data/hora na criação são retornadas em português no campo `detail[].msg`, com exemplo de preenchimento. Datas inválidas e ausência de fuso recebem mensagens específicas; a API não exige que uma futura interface mostre o texto bruto.
 
 ## Testes
 
@@ -110,7 +142,7 @@ $env:TEST_DATABASE_URL = "postgresql+psycopg://room_booking:room_booking@localho
 
 Os testes de integração criam e removem apenas schemas temporários com nomes aleatórios. O usuário de testes precisa de permissão para criar schemas. Sem `TEST_DATABASE_URL`, esses testes são ignorados; isso não equivale à validação da integração.
 
-A suíte cobre migrations, compatibilidade com a variante local da revisão `0001`, defaults, fuso, atualização de salas, duração e consistência do cancelamento. As regras de concorrência R1, R5 e R7 e os demais serviços ainda precisam de implementação e testes.
+A suíte cobre autenticação, gerenciamento de salas, criação de reservas, migrations, compatibilidade com a variante local da revisão `0001`, defaults, fuso, duração e consistência do cancelamento. Os testes de concorrência usam conexões independentes, eventos e observação dos bloqueios PostgreSQL: sobreposição, limite de três reservas futuras, criação versus desativação nas duas ordens e revalidação do relógio após espera. Cancelamento e sua regra R6 ainda precisam de implementação e testes.
 
 ## Uso de inteligência artificial
 

@@ -10,7 +10,7 @@ O sistema possuirá três tabelas principais:
 - `rooms`: salas de reunião e seus estados administrativos.
 - `reservations`: reservas e informações de cancelamento.
 
-A revisão `0002` alinha os atributos dos modelos e do banco com a modelagem aprovada. As CHECK constraints de domínio, capacidade, ordem dos horários, duração e consistência do cancelamento estão implementadas. As estratégias de concorrência permanecem propostas; sua descrição não representa comprovação de implementação ou testes.
+A revisão `0002` alinha os atributos dos modelos e do banco com a modelagem aprovada. As CHECK constraints de domínio, capacidade, ordem dos horários, duração e consistência do cancelamento estão implementadas. A revisão `0003` adiciona a exclusion constraint de reservas ativas e um índice parcial por usuário/início. O serviço de criação e a desativação implementam bloqueios transacionais, com testes PostgreSQL de R1, R5 e R7. Cancelamento e R6 permanecem pendentes. A implementação das migrations não implica sua aplicação automática ao banco de uso da aplicação.
 
 ### Classificação das definições
 
@@ -257,7 +257,7 @@ Ela não valida quem possui permissão para cancelar nem a antecedência mínima
 
 ### 6.7. Prevenção de sobreposição
 
-A estratégia proposta para R1 utiliza a extensão `btree_gist` e uma exclusion constraint:
+A estratégia implementada para R1 na revisão `0003` utiliza a extensão `btree_gist` e a exclusion constraint `ex_reservations_no_overlap`:
 
 ```sql
 EXCLUDE USING gist (
@@ -269,7 +269,7 @@ WHERE (status = 'active')
 
 A definição impede intervalos sobrepostos para a mesma sala entre reservas não canceladas.
 
-A disponibilidade da extensão, as permissões para sua criação e a integração com Alembic deverão ser validadas.
+A migration instala `btree_gist` em `public` quando ausente e usa explicitamente `public.gist_int4_ops`, permitindo schemas isolados no Alembic. Uma extensão preexistente em outro schema exige alinhamento administrativo antes da aplicação. A role precisa de permissão para instalar a extensão. O downgrade remove apenas a constraint e o índice parcial, preservando a extensão compartilhada. Dados ativos já sobrepostos impedem o upgrade sem serem excluídos ou corrigidos automaticamente.
 
 ## 7. Datas e fusos horários
 
@@ -279,7 +279,7 @@ Os campos temporais utilizarão `TIMESTAMPTZ`.
 
 Esse tipo representa um instante temporal; ele não preserva o nome do fuso originalmente informado.
 
-A aplicação deverá trabalhar com objetos de data e hora que possuam informação de fuso. A política de entrada e saída da API deverá ser definida no contrato dos endpoints.
+A aplicação trabalha com objetos de data e hora com fuso. Na criação de reservas, a API exige strings ISO 8601 com offset ou `Z`, normaliza os instantes e serializa a resposta em UTC. Datas sem fuso e timestamps numéricos são rejeitados.
 
 ### 7.2. Fuso das regras de negócio
 
@@ -293,7 +293,7 @@ Essa escolha foi aprovada pela desenvolvedora. `America/Teresina` não existe na
 
 ### 7.3. Intervalos temporais
 
-A estratégia proposta utiliza intervalos com início inclusivo e fim exclusivo: `[)`.
+A estratégia implementada utiliza intervalos com início inclusivo e fim exclusivo: `[)`.
 
 Exemplo:
 
@@ -306,7 +306,7 @@ Essas reservas não se sobrepõem.
 
 - `created_at` terá valor inicial definido pelo banco.
 - `rooms.updated_at` será atualizado pela aplicação.
-- Os horários utilizados nas validações deverão seguir uma referência consistente, a ser definida antes da implementação transacional.
+- Na criação de reservas, a referência temporal é obtida com `clock_timestamp()` após os bloqueios, evitando o instante fixo de início de transação de `now()`.
 
 ## 8. Estratégia inicial de indexação
 
@@ -316,8 +316,8 @@ A indexação deverá ser orientada pelas consultas previstas e validada conform
 |---|---|---|
 | Índices das chaves primárias | Busca e identificação dos registros | Criados pelas PKs |
 | Índice único de `users.email` | Garantir unicidade e apoiar o login | Criado pela constraint UNIQUE |
-| Índice GiST da exclusion constraint | Garantir R1 e apoiar operações com intervalos | Proposto |
-| Índice parcial em `reservations(user_id, start_at)` para `status = 'active'` | Apoiar a contagem de reservas futuras não canceladas | Proposto |
+| Índice GiST da exclusion constraint | Garantir R1 e apoiar operações com intervalos | Implementado na revisão 0003 |
+| Índice parcial em `reservations(user_id, start_at)` para `status = 'active'` | Apoiar a contagem de reservas futuras não canceladas | Implementado na revisão 0003 |
 | Índice em `reservations(user_id, start_at)` | Apoiar a listagem das reservas do usuário | Avaliar necessidade junto ao índice parcial |
 | Índice B-tree por sala e início | Apoiar listagens e filtros por sala e período | Avaliar necessidade considerando o GiST |
 
@@ -331,31 +331,31 @@ A composição final dos índices dependerá das consultas implementadas e da an
 
 | Regra | Responsabilidade da aplicação | Garantia ou estratégia no banco |
 |---|---|---|
-| R1 — Não sobrepor reservas ativas na mesma sala | Validar a solicitação e tratar o conflito retornado pelo banco | Exclusion constraint proposta |
+| R1 — Não sobrepor reservas ativas na mesma sala | Tratar violação específica como 409 | Exclusion constraint implementada e testada com escritas concorrentes |
 | R2 — Não reservar no passado | Comparar o início com a referência temporal da operação | Sem CHECK dependente da passagem do tempo |
-| R3 — Duração entre 30 minutos e 4 horas | Validação HTTP ainda pendente | CHECKs de ordem e duração implementadas; limites testados no PostgreSQL |
+| R3 — Duração entre 30 minutos e 4 horas | Validação implementada no schema HTTP | CHECKs de ordem e duração implementadas; limites testados no PostgreSQL |
 | R4 — Mesmo dia, entre 07:00 e 20:00 | Converter para o fuso de negócio e validar os limites | Sem constraint adicional definida nesta etapa |
-| R5 — No máximo três reservas ativas futuras | Contar reservas com status `active` e início futuro | Bloqueio transacional do usuário proposto |
+| R5 — No máximo três reservas ativas futuras | Contar reservas com status `active` e início futuro | Bloqueio transacional do usuário implementado antes da contagem |
 | R6 — Cancelamento com antecedência mínima de uma hora | Validar autorização e revalidar a antecedência | Bloqueio da reserva proposto |
-| R7 — Não reservar salas inativas | Verificar o estado administrativo da sala | Bloqueio transacional da sala proposto |
+| R7 — Não reservar salas inativas | Reler e verificar o estado administrativo sob bloqueio | Bloqueio transacional da sala implementado em criação e desativação |
 
 Constraints complementam as validações da aplicação. Nenhuma regra deverá ser considerada atendida apenas por estar descrita neste documento.
 
 ## 10. Estratégia de concorrência
 
-As estratégias desta seção são propostas e ainda dependem de implementação e testes com PostgreSQL.
+As estratégias de criação e desativação desta seção estão implementadas e testadas com conexões PostgreSQL independentes, conforme a ADR-016. O protocolo de cancelamento continua proposto.
 
 ### 10.1. Sobreposição de reservas — R1
 
 A consulta prévia de disponibilidade poderá melhorar a resposta ao usuário, mas não será a garantia definitiva.
 
-Duas requisições podem consultar o mesmo intervalo antes que qualquer uma finalize a inserção. A exclusion constraint deverá impedir que ambas sejam confirmadas quando houver conflito.
+Duas requisições podem consultar o mesmo intervalo antes que qualquer uma finalize a inserção. A exclusion constraint impede que ambas sejam confirmadas quando houver conflito, mesmo para inserções diretas fora do serviço.
 
-A aplicação deverá tratar a violação da constraint e encerrar corretamente a transação.
+A aplicação trata especificamente a violação de `ex_reservations_no_overlap`, executa rollback e retorna 409. Outros erros de integridade não são rotulados como conflito de horários.
 
 ### 10.2. Limite de reservas por usuário — R5
 
-A criação de uma reserva deverá:
+A criação de uma reserva executa:
 
 1. Adquirir o bloqueio transacional do registro do usuário.
 2. Consultar suas reservas não canceladas com início futuro.
@@ -365,13 +365,13 @@ A criação de uma reserva deverá:
 
 O bloqueio deverá ocorrer antes da contagem. Todas as operações que possam aumentar essa contagem deverão respeitar o mesmo protocolo.
 
-A estratégia depende também da definição do isolamento transacional e da visibilidade das leituras após a aquisição do bloqueio.
+O isolamento READ COMMITTED permite que a contagem posterior à aquisição do bloqueio veja o commit da criação anterior. A contagem considera somente `active` com `start_at` posterior à referência temporal; reservas em andamento, passadas ou canceladas ficam de fora.
 
 ### 10.3. Desativação de salas — R7
 
-A criação de reservas e a desativação de salas deverão utilizar um protocolo compatível de bloqueio do registro da sala.
+A criação e a desativação usam `SELECT ... FOR UPDATE` da sala, com `populate_existing=True` para atualizar valores previamente carregados na sessão.
 
-A criação deverá verificar `is_active` após adquirir o bloqueio e mantê-lo até a conclusão da transação.
+A criação verifica `is_active` após adquirir o bloqueio e o mantém até a conclusão da transação. Se a desativação confirmar primeiro, a criação é recusada; se a criação confirmar primeiro, sua reserva é preservada.
 
 O objetivo é impedir que uma reserva seja criada com base em uma leitura desatualizada do estado da sala.
 
@@ -391,16 +391,11 @@ O comportamento de uma nova tentativa de cancelamento de uma reserva já cancela
 
 ### 10.5. Ordem dos bloqueios
 
-A ordem de aquisição dos bloqueios de usuário, sala e reserva deverá ser definida antes da implementação.
+A criação bloqueia **usuário → sala**; a desativação bloqueia somente a sala. O serviço conclui a transação com commit ou rollback, reutilizando a transação iniciada pela autenticação. Nenhuma escrita não relacionada deve ser acumulada nessa sessão. O protocolo adicional de cancelamento ainda precisa ser definido.
 
 Todas as operações que adquirirem múltiplos bloqueios deverão seguir uma ordem consistente para reduzir o risco de deadlock.
 
-Também deverão ser definidos:
-
-- Nível de isolamento transacional.
-- Limites das transações.
-- Tratamento de conflitos, timeouts e deadlocks.
-- Necessidade de repetição de operações após falhas transitórias.
+Na criação, deadlocks, timeout de bloqueio, cancelamento de consulta e falha de serialização revertem a transação e geram 503 sem detalhes internos. Não há repetição automática. Os limites de espera são os configurados no PostgreSQL; este incremento não impõe um prazo próprio. Os bloqueios serializam também solicitações não sobrepostas da mesma sala. R5 e R7 dependem de escritores que respeitem o protocolo; R1 possui garantia adicional na constraint do banco.
 
 ## 11. Segurança e preservação do histórico
 

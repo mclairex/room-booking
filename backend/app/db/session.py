@@ -5,6 +5,7 @@ from app.core.config import settings
 
 engine = create_engine(
     settings.database_url,
+    isolation_level="READ COMMITTED",
     connect_args={"options": f"-c timezone={settings.timezone}"},
 )
 

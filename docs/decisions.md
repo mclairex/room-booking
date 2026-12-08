@@ -378,7 +378,7 @@ Uma atualização completa permite reutilizar validações sem duplicar schemas.
 
 ## ADR-015 — Desativação administrativa de salas
 
-**Status:** Implementada para RF08 e RF10; R7 e concorrência com reservas permanecem pendentes.
+**Status:** Implementada para RF08 e RF10. A integração posterior com R7 e concorrência está implementada e documentada na ADR-016.
 
 ### Contexto e decisão
 
@@ -392,14 +392,84 @@ Uma operação específica evita liberar reativação implicitamente por meio de
 
 O endpoint usa um caminho de ação, em vez de um contrato genérico de atualização de status. Não oferece reativação. `updated_at` muda quando há atualização efetiva; uma repetição sequencial não emite UPDATE pelo ORM. O UPDATE adquire o bloqueio de escrita do PostgreSQL até o commit, mas isso não implementa sozinho R7: o futuro serviço de reservas deverá ler e validar o estado sob um protocolo de bloqueio compatível. Nenhuma garantia de concorrência entre desativação e criação de reservas foi concluída nesta etapa. Os testes verificam a preservação integral de reservas ativas e canceladas, sem representar cobertura de R7.
 
+## ADR-016 — Criação de reservas e controle de concorrência
+
+**Status:** Aprovada pela desenvolvedora e implementada para criação de reservas. A listagem posterior está documentada na ADR-017; cancelamento e disponibilidade permanecem pendentes.
+
+### Escopo e contrato
+
+Implementar `POST /reservations` para usuários e administradores autenticados. A entrada contém somente `room_id`, `start_at` e `end_at`; campos extras são rejeitados. O responsável é sempre o usuário autenticado, sem aceitar `user_id` ou permitir criação em nome de terceiros. O papel administrativo não dispensa nenhuma regra de criação.
+
+Datas devem ser strings ISO 8601 com offset explícito ou `Z`; datas sem fuso são rejeitadas. A resposta 201 contém `id`, `room_id`, `user_id`, `start_at`, `end_at`, `status` e `created_at`, com instantes serializados em UTC. O status inicial é `active`. As validações de calendário e funcionamento usam `settings.business_timezone` (`America/Fortaleza`), com início e fim no mesmo dia, a partir de 07:00 e até 20:00, inclusive. A duração deve ficar entre 30 minutos e 4 horas, inclusive.
+
+Respostas implementadas: 401 para autenticação inválida; 404 para sala inexistente; 409 para sobreposição, limite de reservas futuras atingido ou sala inativa; 422 para formato ou período inválido, incluindo início no passado; 503 para falhas temporárias da transação. Mantido o envelope `detail` existente, sem reformular os erros de toda a API nesta etapa.
+
+Listagem, filtros, paginação, cancelamento (R6) e disponibilidade ficam para os próximos incrementos. Esta etapa cobre R1, R2, R3, R4, R5 e R7.
+
+### Concorrência e limites transacionais
+
+1. Usar explicitamente `READ COMMITTED`. Reutilizar a sessão da requisição, inclusive a transação iniciada pela autenticação, sem abrir outro `Session.begin()` dentro dela.
+2. Adquirir bloqueios de linha na ordem **usuário → sala**, com `SELECT ... FOR UPDATE`, mantendo-os até o commit ou rollback. Recarregar os atributos ao consultar sob bloqueio para evitar valores antigos no mapa de identidade do SQLAlchemy.
+3. Verificar o estado da sala após adquirir seu bloqueio. A desativação deve participar do protocolo com bloqueio e releitura explícitos da sala antes de alterar o estado. Ela não precisa bloquear o usuário.
+4. Obter uma referência temporal com `clock_timestamp()` do PostgreSQL depois das esperas pelos bloqueios. Usar essa referência para rejeitar início no passado e contar reservas `active` com `start_at` maior que a referência. Reservas em andamento, passadas ou canceladas não entram no limite de três reservas futuras.
+5. Revalidar os dados, contar as reservas futuras após o bloqueio do usuário e inserir na mesma transação. A espera por outra operação não deve permitir confirmar uma solicitação cujo início já passou no momento da validação.
+6. Confirmar a escrita no serviço e executar rollback nas falhas de negócio ou de persistência, liberando os bloqueios. Tratar a violação específica de sobreposição como conflito 409; não converter qualquer erro de integridade em conflito de agenda. Falhas de bloqueio/deadlock deverão reverter a transação e retornar erro temporário 503 sem detalhes internos; não repetir automaticamente a criação neste incremento.
+
+Criar uma migration versionada com a extensão `btree_gist`, uma exclusion constraint GiST que combina igualdade de `room_id` e sobreposição de `tstzrange(start_at, end_at, '[)')`, limitada a `status = 'active'`, e um índice parcial `(user_id, start_at)` para a contagem. Intervalos adjacentes, como 09:00–10:00 e 10:00–11:00, são permitidos. A extensão é compartilhada pelo banco e não deverá ser removida no downgrade. Dados existentes incompatíveis devem impedir a migration, sem correção ou exclusão automática. A instalação da extensão exige permissão adequada e deverá ser verificada antes de aplicar a migration.
+
+### Justificativas e alternativas
+
+A exclusion constraint garante R1 no banco, inclusive quando a escrita não passa pelo endpoint. O bloqueio do usuário serializa criações que poderiam ultrapassar R5 em salas diferentes. O bloqueio da sala coordena criação e desativação para R7. Sob READ COMMITTED, a contagem executada depois da aquisição do bloqueio pode enxergar o commit da operação anterior. A consulta de disponibilidade isolada não fornece essas garantias.
+
+Somente bloqueios na aplicação deixariam R1 dependente de todos os escritores respeitarem o protocolo. Usar SERIALIZABLE exigiria tratar abortos e repetição de transações, com maior complexidade neste escopo. Os bloqueios escolhidos serializam também reservas não conflitantes da mesma sala; esse custo é aceito pela simplicidade e pelo volume esperado do projeto. R5 e R7 dependem do protocolo da aplicação e não são garantidas para SQL arbitrário.
+
+`clock_timestamp()` representa o relógio no momento da consulta; `now()` fica fixo no início da transação e pode ficar desatualizado após uma espera por bloqueio. A regra temporal será avaliada no instante de validação após os bloqueios, sem prometer que a resposta de rede chegará antes do início da reserva.
+
+### Validação
+
+A suíte completa passou com 243 testes, incluindo 52 casos novos para reservas. As migrations foram aplicadas e revertidas em schemas isolados; a revisão 0003 não foi aplicada ao schema de uso da aplicação. Os cenários abaixo estão cobertos. O timeout de bloqueio foi provocado em um teste real; não foram provocados todos os demais tipos de falha transitória. O limite de espera de produção é o configurado no PostgreSQL, sem prazo próprio imposto pelo endpoint. `refresh` ocorre após o commit e uma eventual falha nessa leitura não desfaz a reserva já confirmada.
+
+- Schemas e HTTP: tipos, limites, campos extras, datas sem fuso, offsets equivalentes, proprietário derivado do token e respostas documentadas.
+- Regras: passado, duração e seus limites, mesmo dia, funcionamento, limite de três futuras, reservas canceladas/encerradas e sala inativa.
+- Banco: migration e downgrade em schemas isolados, compatibilidade com o metadata, sobreposição impedida por escrita direta, intervalos adjacentes e cancelados permitidos, rollback e reutilização da sessão.
+- Concorrência real com conexões independentes e sincronização explícita: mesmo intervalo com dois usuários; duas tentativas do mesmo usuário já com duas reservas, em salas diferentes; criação versus desativação nas duas ordens; releitura após bloqueio e avanço do relógio durante a espera. Verificar estado final persistido e garantir que os testes não dependam apenas de sleeps ou de mocks.
+- Executar a suíte completa com PostgreSQL e registrar os resultados efetivamente obtidos.
+
+### Referências
+
+[Intervalos e exclusion constraints no PostgreSQL 16](https://www.postgresql.org/docs/16/rangetypes.html#RANGETYPES-CONSTRAINT), [isolamento READ COMMITTED](https://www.postgresql.org/docs/16/transaction-iso.html#XACT-READ-COMMITTED) e [referências temporais](https://www.postgresql.org/docs/16/functions-datetime.html#FUNCTIONS-DATETIME-CURRENT).
+
+## ADR-017 — Listagem de reservas com paginação e filtros administrativos
+
+**Status:** Implementada para RF12, RF13, RF14 e RF15.
+
+### Contrato e permissões
+
+`GET /reservations` exige autenticação e retorna `ReservationPage` com `items`, `total`, `page` e `page_size`. Usuários comuns consultam somente as próprias reservas, incluindo no total. Administradores consultam todas e podem filtrar por `room_id`, `user_id`, `date_from` e `date_to`. Enviar qualquer filtro como usuário comum retorna 403; apenas paginação é liberada para ambos os papéis. O papel atual é lido pela autenticação existente, sem confiar em papel embutido no token. Campos de consulta desconhecidos são rejeitados com 422.
+
+As páginas começam em 1; o tamanho padrão é 20 e o máximo 100. A ordenação é `start_at ASC, id ASC`. Reservas ativas, canceladas e passadas são incluídas. Páginas além do resultado e filtros sem correspondência retornam 200 com lista vazia e total apropriado, sem consultas extras de existência.
+
+### Semântica temporal
+
+`date_from` e `date_to` são datas de calendário `AAAA-MM-DD`, opcionais e inclusivas no fuso de negócio. O serviço converte o início em meia-noite local e o fim no início do dia seguinte, usando comparações `end_at > início` e `start_at < fim_exclusivo`. Isso retorna qualquer reserva que ocupe algum trecho do período, respeitando os intervalos `[)` já adotados. Os filtros podem ser usados separadamente; quando ambos existem, a data final não pode preceder a inicial. O último dia representável pelo Python não é aceito como limite final, pois o cálculo exige o dia seguinte. Não se aplicam os limites de duração ou horário de funcionamento a uma consulta de calendário.
+
+### Alternativas e trade-offs
+
+Paginação por offset é suficiente para o escopo e permite navegar por número de página. Cursor seria mais adequado a volumes maiores ou navegação sob inserções frequentes, mas acrescentaria um contrato desnecessário agora. O segundo critério por ID torna a ordenação determinística para inícios iguais. O serviço aplica as mesmas condições ao count e aos itens; ambas são consultas separadas sob READ COMMITTED, portanto não representam um snapshot único diante de escritas concorrentes. Nenhuma garantia de snapshot foi acrescentada nem houve mudança de isolamento ou migration.
+
+Filtrar somente pelo início poderia omitir reservas que atravessam o limite inicial; foi adotada interseção com o período, documentada no Swagger e README. Os filtros de negócio ficam exclusivos do papel administrativo conforme RF14. A consulta permanece no serviço e é somente leitura, sem commit ou bloqueios de escrita.
+
+### Mensagens de validação
+
+A validação das datas de criação usa mensagens próprias em português com exemplo para formato inválido e ausência de fuso, evitando mensagens genéricas em inglês ou o prefixo `Value error` nesses casos. Datas dos filtros também recebem orientação em português sobre o formato. O envelope HTTP permanece `detail`, sem padronização global de erros neste incremento. Uma futura interface poderá apresentar ou adaptar a mensagem.
+
 ## Decisões pendentes
 
-- Estratégia definitiva de controle de concorrência.
-- Contrato temporal de entrada e saída da API, usando o fuso já aprovado.
+- Protocolo transacional e concorrência do cancelamento de reservas.
+- Contratos de cancelamento e disponibilidade, usando o fuso já aprovado.
 - Formato padronizado de erros.
-- Estratégia de paginação.
 - Comportamento da consulta de disponibilidade para salas inativas.
-- Estratégia de gerenciamento de transações.
+- Limites operacionais de espera e repetição de transações em produção.
 
 ## Modelo para novas decisões
 

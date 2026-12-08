@@ -1,10 +1,3 @@
-"""Align the core schema with the approved data model.
-
-Accepts both the original 0001 schema and the local variant that added
-number, updated_at and cancelled_by_id without changing the revision.
-Existing invalid data causes a transactional failure, never silent truncation.
-"""
-
 from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql

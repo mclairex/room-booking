@@ -46,14 +46,18 @@ def update_room(db: Session, room_id: int, data: RoomCreate) -> Room:
 
 
 def deactivate_room(db: Session, room_id: int) -> Room:
-    room = db.get(Room, room_id)
-    if room is None:
-        raise RoomNotFoundError
-
     try:
+        room = db.scalar(
+            select(Room)
+            .where(Room.id == room_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        if room is None:
+            raise RoomNotFoundError
         room.is_active = False
         db.commit()
-    except SQLAlchemyError:
+    except (RoomNotFoundError, SQLAlchemyError):
         db.rollback()
         raise
 

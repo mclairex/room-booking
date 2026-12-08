@@ -187,7 +187,7 @@ Também deverão ser consideradas condições de corrida relacionadas ao limite 
 
 A solução definitiva deverá ser registrada em `docs/decisions.md`.
 
-As estratégias propostas estão detalhadas em [database.md](database.md). As CHECK constraints de duração e consistência do cancelamento estão implementadas; a exclusion constraint e os bloqueios transacionais continuam pendentes.
+As estratégias estão detalhadas em [database.md](database.md) e na ADR-016. A criação de reservas usa READ COMMITTED, bloqueia usuário e sala nessa ordem, valida o estado após o bloqueio e confirma a escrita na mesma transação. A desativação também bloqueia e relê a sala. A migration `0003` adiciona a exclusion constraint contra sobreposição e o índice parcial para a contagem de reservas futuras. A referência temporal usa `clock_timestamp()` após as esperas. Cancelamento e sua regra R6 permanecem pendentes.
 
 ## 8. Estratégia de testes
 

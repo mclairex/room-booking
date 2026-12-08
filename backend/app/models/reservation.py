@@ -1,7 +1,8 @@
 import enum
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Identity, Index, String, func
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Identity, Index, String, func, text
+from sqlalchemy.dialects.postgresql import ExcludeConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -26,6 +27,17 @@ class Reservation(Base):
             name="ck_reservations_cancellation",
         ),
         Index("ix_reservations_room_period", "room_id", "start_at", "end_at"),
+        Index(
+            "ix_reservations_user_future", "user_id", "start_at",
+            postgresql_where=text("status = 'active'"),
+        ),
+        ExcludeConstraint(
+            ("room_id", "="),
+            (func.tstzrange(text("start_at"), text("end_at"), "[)"), "&&"),
+            name="ex_reservations_no_overlap",
+            where=text("status = 'active'"),
+            ops={"room_id": "public.gist_int4_ops"},
+        ),
     )
 
     id: Mapped[int] = mapped_column(Identity(always=False), primary_key=True)
