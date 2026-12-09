@@ -10,6 +10,7 @@ Sistema de gerenciamento de reservas de salas de reunião, desenvolvido com foco
 - SQLAlchemy
 - Alembic
 - Docker
+- Next.js, React, TypeScript e Tailwind CSS (frontend)
 
 ## Estrutura do projeto
 
@@ -26,7 +27,9 @@ O projeto utiliza uma estrutura Monorepo, mantendo backend, frontend e documenta
 
 ## Status
 
-Backend com funcionalidades obrigatórias implementadas e revisão final validada. Cadastro, login JWT, identificação de usuários, autorização administrativa e provisionamento de administradores estão disponíveis. O gerenciamento de salas oferece cadastro, listagem, edição, desativação e disponibilidade por data. Reservas oferecem criação, listagem paginada com filtros administrativos e cancelamento. As regras R1 a R7 possuem testes, incluindo concorrência PostgreSQL. A suíte completa passou com 380 testes e o fluxo HTTP foi verificado na API executada pelo Docker Compose. Frontend e demais funcionalidades opcionais permanecem fora deste incremento.
+Backend com funcionalidades obrigatórias implementadas e revisão final validada. Cadastro, login JWT, identificação de usuários, autorização administrativa e provisionamento de administradores estão disponíveis. O gerenciamento de salas oferece cadastro, listagem, edição, desativação e disponibilidade por data. Reservas oferecem criação, listagem paginada com filtros administrativos e cancelamento. As regras R1 a R7 possuem testes, incluindo concorrência PostgreSQL. A suíte completa passou com 380 testes e o fluxo HTTP foi verificado na API executada pelo Docker Compose. O fluxo principal do frontend está integrado; a interface administrativa de salas e as demais funcionalidades opcionais permanecem pendentes.
+
+O frontend abre o login no endereço principal e oferece cadastro em `/cadastro`, ambos conectados à API. A sessão usa cookie HttpOnly no Next.js; `/agenda` valida o usuário e oferece saída da conta. Salas, calendário de disponibilidade, criação, listagem paginada e cancelamento de reservas usam dados reais. Administradores também dispõem de filtros e cancelamento de reservas da equipe. A interface administrativa de cadastro/edição/desativação de salas permanece pendente; essas operações estão disponíveis no Swagger. As instruções de execução, retomada do ambiente e testes estão em [frontend/README.md](frontend/README.md).
 
 ## Execução local — Windows / PowerShell
 
@@ -188,6 +191,8 @@ $env:TEST_DATABASE_URL = "postgresql+psycopg://room_booking:room_booking@127.0.0
 ```
 
 Os testes de integração criam e removem apenas schemas temporários com nomes aleatórios. O usuário de testes precisa de permissão para criar schemas. Sem `TEST_DATABASE_URL`, esses testes são ignorados; isso não equivale à validação da integração.
+
+Cache e arquivos temporários do Pytest ficam centralizados em `backend/.pytest/`: `cache/` para o cache ativo, `tmp/` para as fixtures temporárias e `previous/` para os diretórios antigos preservados durante a organização. A configuração usa a raiz do backend mesmo ao executar os testes pela raiz do monorepo. O Pytest limpa `tmp/` entre execuções; não guarde arquivos do projeto ali. A pasta inteira é ignorada pelo Git. Use a configuração padrão; um `--basetemp` explícito continua permitindo escolher outro local.
 
 Use a mesma porta, banco e credenciais configurados para seu ambiente. A extensão compartilhada `btree_gist` permanece em `public` após os testes e não é removida pelo downgrade. O arquivo `.env` não é versionado. A revisão final executou 380 testes com PostgreSQL, `pip check`, build limpo da imagem, `alembic current/check` e um fluxo HTTP real com dados temporários removidos ao final.
 
