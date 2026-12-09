@@ -18,6 +18,8 @@ import {
   type Room,
 } from "@/lib/availability";
 import { ApiError, apiGet } from "@/lib/api-client";
+import { ReservationForm } from "@/components/reservation-form";
+import { ReservationList } from "@/components/reservation-list";
 
 type DayResult = { data?: Availability; error?: string };
 const dateLabel = (date: Date) =>
@@ -73,7 +75,11 @@ export function Workspace({ user }: { user: User }) {
 
 function RoomWorkspace({ user, today }: { user: User; today: Date }) {
   const router = useRouter();
-  const [section, setSection] = useState<"agenda" | "rooms">("agenda");
+  const [section, setSection] = useState<"agenda" | "rooms" | "reservations">(
+    "agenda",
+  );
+  const [reservationOpen, setReservationOpen] = useState(false);
+  const [reservationNotice, setReservationNotice] = useState("");
   const [rooms, setRooms] = useState<Room[]>([]);
   const [roomsLoading, setRoomsLoading] = useState(true);
   const [roomsError, setRoomsError] = useState("");
@@ -274,6 +280,11 @@ function RoomWorkspace({ user, today }: { user: User; today: Date }) {
             [
               ["agenda", "calendar", "Agenda"],
               ["rooms", "room", "Salas"],
+              [
+                "reservations",
+                "calendar",
+                user.role === "admin" ? "Reservas" : "Minhas reservas",
+              ],
             ] as const
           ).map(([id, icon, label]) => (
             <button
@@ -327,24 +338,57 @@ function RoomWorkspace({ user, today }: { user: User; today: Date }) {
             <h1>
               {section === "agenda"
                 ? "Dê espaço ao próximo encontro."
-                : "O lugar certo para cada ideia."}
+                : section === "reservations"
+                  ? "Seus encontros, em um só lugar."
+                  : "O lugar certo para cada ideia."}
             </h1>
             <p>
               {section === "agenda"
                 ? "Escolha uma sala e consulte os horários para reunir sua equipe."
-                : "Conheça os espaços e encontre o melhor lugar para sua próxima conversa."}
+                : section === "reservations"
+                  ? "Acompanhe as reservas e organize seus próximos encontros."
+                  : "Conheça os espaços e encontre o melhor lugar para sua próxima conversa."}
             </p>
           </div>
-          <button
-            type="button"
-            className="outline-button refresh-rooms"
-            onClick={refresh}
-            disabled={roomsLoading}
-          >
-            Atualizar dados
-          </button>
+          <div className="workspace-header-actions">
+            <button
+              type="button"
+              className="outline-button refresh-rooms"
+              onClick={refresh}
+              disabled={roomsLoading}
+            >
+              Atualizar dados
+            </button>
+            <button
+              type="button"
+              className="primary-button new-reservation"
+              disabled={
+                roomsLoading ||
+                !!roomsError ||
+                !rooms.some((room) => room.is_active)
+              }
+              onClick={() => {
+                setReservationNotice("");
+                setReservationOpen(true);
+              }}
+            >
+              Nova reserva
+            </button>
+          </div>
         </header>
-        {roomsLoading ? (
+        {reservationNotice && (
+          <p className="preview-message reservation-success" role="status">
+            {reservationNotice}
+          </p>
+        )}
+        {section === "reservations" ? (
+          <ReservationList
+            user={user}
+            rooms={rooms}
+            version={retry}
+            onChanged={refresh}
+          />
+        ) : roomsLoading ? (
           <p className="workspace-state" role="status">
             Carregando salas…
           </p>
@@ -456,7 +500,10 @@ function RoomWorkspace({ user, today }: { user: User; today: Date }) {
                       </p>
                     </div>
                   </section>
-                  <section className="status-row" aria-label="Status da sala agora">
+                  <section
+                    className="status-row"
+                    aria-label="Status da sala agora"
+                  >
                     <article className="status-card">
                       <span className="status-card-icon">
                         <Glyph name="room" />
@@ -490,7 +537,9 @@ function RoomWorkspace({ user, today }: { user: User; today: Date }) {
                         <Glyph name="calendar" />
                       </span>
                       <div>
-                        <p className="form-eyebrow">PRÓXIMO HORÁRIO LIVRE HOJE</p>
+                        <p className="form-eyebrow">
+                          PRÓXIMO HORÁRIO LIVRE HOJE
+                        </p>
                         {!todayResult ? (
                           <p role="status">Consultando…</p>
                         ) : todayResult.error || !todayResult.data ? (
@@ -499,7 +548,9 @@ function RoomWorkspace({ user, today }: { user: User; today: Date }) {
                           <p>Sala inativa até novo aviso.</p>
                         ) : nextFreeToday ? (
                           <p>
-                            {availableNow ? "Até " : `${timeLabel(nextFreeToday.start_at)} – `}
+                            {availableNow
+                              ? "Até "
+                              : `${timeLabel(nextFreeToday.start_at)} – `}
                             {timeLabel(nextFreeToday.end_at)}.
                           </p>
                         ) : (
@@ -716,6 +767,20 @@ function RoomWorkspace({ user, today }: { user: User; today: Date }) {
                             <DayDetails day={selectedResult.data} />
                           )
                         )}
+                        <button
+                          type="button"
+                          className="outline-button"
+                          disabled={
+                            !room.is_active ||
+                            selectedResult?.data?.is_active === false
+                          }
+                          onClick={() => {
+                            setReservationNotice("");
+                            setReservationOpen(true);
+                          }}
+                        >
+                          Reservar nesta data
+                        </button>
                       </section>
                       <section className="booking-tip">
                         <span aria-hidden="true">✳</span>
@@ -735,6 +800,27 @@ function RoomWorkspace({ user, today }: { user: User; today: Date }) {
               )
             )}
           </>
+        )}
+        {reservationOpen && (
+          <ReservationForm
+            rooms={rooms}
+            roomId={
+              room?.is_active
+                ? roomId
+                : String(rooms.find((room) => room.is_active)?.id ?? "")
+            }
+            day={selectedKey}
+            today={todayKey}
+            onClose={() => setReservationOpen(false)}
+            onCreated={(reservation) => {
+              setReservationOpen(false);
+              setReservationNotice(
+                "Reserva confirmada! Você pode acompanhá-la em suas reservas.",
+              );
+              setRoomId(String(reservation.room_id));
+              refresh();
+            }}
+          />
         )}
         <footer className="workspace-footer">
           <span>Sala Livre</span>

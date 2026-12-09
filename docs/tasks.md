@@ -198,8 +198,12 @@ Prioridade: P2/P3
 - [x] Implementar telas de login e cadastro com o design aprovado, conectadas à API, com sessão e logout.
 - [x] Estender o mockup para agenda com calendário, salas e minhas reservas, mantendo dados demonstrativos explícitos.
 - [x] Substituir os dados demonstrativos por listagem de salas e calendário de disponibilidade reais, com carregamento, erros e estado vazio.
-- [ ] Implementar interface mínima de autenticação e reservas.
-- [ ] Integrar frontend e backend.
+- [x] Implementar interface mínima de autenticação e reservas, com criação, listagem paginada e cancelamento.
+- [x] Integrar autenticação, salas, disponibilidade e operações de reservas do frontend ao backend.
+- [x] Disponibilizar filtros administrativos de reservas no frontend.
+- [x] Documentar retomada do ambiente e adicionar smoke test HTTP do frontend.
+- [ ] Implementar interface administrativa de cadastro, edição e desativação de salas (API disponível no Swagger).
+- [ ] Revisar usabilidade e executar o roteiro manual completo no navegador.
 - [ ] Elaborar diagramas técnicos.
 
 ### Fase 09 — Documentação e entrega

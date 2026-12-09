@@ -593,6 +593,20 @@ Os períodos ocupados são o complemento dos intervalos livres dentro de 07h–2
 
 Reutilizar a API evita ampliar o backend neste incremento, mas demanda até 42 leituras para uma grade mensal, mais uma se a data selecionada estiver fora dela. As respostas são snapshots diários independentes, sem consistência transacional de todo o mês. A concorrência limitada reduz pressão; não introduz cache de disponibilidade. Um endpoint de período seria alternativa futura se medições justificarem essa mudança. A consulta continua informativa: a criação deverá revalidar as regras transacionalmente no backend. Dados e ações demonstrativos de reservas foram retirados enquanto sua integração permanece pendente.
 
+## ADR-024 — Fluxo de reservas no frontend com validação final na API
+
+**Status:** Implementada; build e integração HTTP local validados. Roteiro visual pendente.
+
+### Decisão e justificativa
+
+Estender o intermediário autenticado existente para listagem, criação e cancelamento de reservas, preservando o contrato FastAPI, JWT HttpOnly, no-store e verificação de Origin em POST/PATCH. O proxy de salas foi consolidado em backend-proxy para compartilhar autenticação, tratamento de falhas e encaminhamento, sem permitir destinos arbitrários fornecidos pelo navegador.
+
+O formulário converte data e horário para o offset documentado de Teresina (UTC−3), sem depender do fuso do computador. A interface antecipa duração/expediente e impede envios duplicados enquanto uma requisição está pendente. A API continua decidindo permissões, antecedência, conflitos, limite de futuras, horário passado e inatividade, inclusive sob concorrência. Cancelamento usa confirmação em dialog nativo; registros cancelados continuam visíveis. Listagem paginada com dez itens; filtros aparecem apenas para administradores, e o backend permanece responsável por impor a visibilidade.
+
+### Trade-offs e limites
+
+O relógio do cliente apenas orienta a disponibilidade do botão Cancelar; a regra é revalidada pelo relógio do backend. Atualizações de lista/calendário são feitas após respostas bem-sucedidas, sem atualização otimista de dados persistidos. Erros de rede/timeout em gravações têm resultado potencialmente incerto: a interface orienta atualizar a lista antes de repetir, sem retry automático. Não foi adicionada idempotência a contratos existentes. O smoke test usa recursos nativos do Node, sem dependências novas, e pode verificar leitura autenticada com credenciais de teste fornecidas por ambiente. Não substitui testes de negócio ou interação no navegador. Administração de salas segue no Swagger até seu próximo incremento de interface.
+
 ## Decisões pendentes
 
 Nenhuma decisão obrigatória do backend permanece pendente nesta revisão. Deploy público, observabilidade, CI, seed e frontend continuam opcionais. Ajustes de limites sob carga e coordenação de migrations para múltiplas réplicas dependem de um cenário de operação além desta entrega local.

@@ -1,5 +1,5 @@
-import { roomProxy } from "@/lib/room-proxy";
+import { authenticatedProxy } from "@/lib/backend-proxy";
 
 export async function GET() {
-  return roomProxy("/rooms");
+  return authenticatedProxy("/rooms");
 }

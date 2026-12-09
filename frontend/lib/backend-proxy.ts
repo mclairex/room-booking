@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { backendFetch, SESSION_COOKIE } from "./auth-server";
 
-export async function roomProxy(path: string) {
+export async function authenticatedProxy(path: string, init?: RequestInit) {
   const json = (body: unknown, status: number) =>
     NextResponse.json(body, {
       status,
@@ -13,13 +13,16 @@ export async function roomProxy(path: string) {
     return json({ detail: "Entre na sua conta para continuar." }, 401);
   try {
     const response = await backendFetch(path, {
-      headers: { Authorization: `Bearer ${token}` },
+      ...init,
+      headers: { ...init?.headers, Authorization: `Bearer ${token}` },
     });
     if (response.status >= 500)
       return json(
         {
           detail:
-            "Não foi possível consultar as salas. Tente novamente em instantes.",
+            init?.method && init.method !== "GET"
+              ? "Não foi possível confirmar a operação. Atualize a lista de reservas antes de tentar novamente."
+              : "Não foi possível consultar os dados. Tente novamente em instantes.",
         },
         503,
       );
@@ -29,7 +32,9 @@ export async function roomProxy(path: string) {
     return json(
       {
         detail:
-          "Não foi possível conectar ao serviço. Tente novamente em instantes.",
+          init?.method && init.method !== "GET"
+            ? "Não foi possível confirmar a operação. Atualize a lista de reservas antes de tentar novamente."
+            : "Não foi possível conectar ao serviço. Tente novamente em instantes.",
       },
       503,
     );

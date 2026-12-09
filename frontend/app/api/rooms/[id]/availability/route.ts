@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { roomProxy } from "@/lib/room-proxy";
+import { authenticatedProxy } from "@/lib/backend-proxy";
 
 export async function GET(
   request: NextRequest,
@@ -15,5 +15,7 @@ export async function GET(
   // Pass query validation to the existing backend contract, without adding new rules.
   for (const [key, value] of request.nextUrl.searchParams)
     query.append(key, value);
-  return roomProxy(`/rooms/${encodeURIComponent(id)}/availability?${query}`);
+  return authenticatedProxy(
+    `/rooms/${encodeURIComponent(id)}/availability?${query}`,
+  );
 }

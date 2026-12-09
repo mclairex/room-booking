@@ -379,6 +379,18 @@ A inclusão de uma ferramenta nesta seção não significa que ela já tenha sid
 
 **Validação:** Prettier `--debug-check` executado com sucesso antes de aplicar `--write`. Build de produção passou após a formatação, incluindo TypeScript. `git diff --check` sem erros. Nenhum teste de negócio, lint, alteração de dependência, commit ou push.
 
+### 09/12/2026 — Fluxo funcional de reservas e preparação para retomada
+
+**Ferramenta:** Codex; Prettier temporário para preservar a formatação, sem dependências novas.
+
+**Contribuição:** A pedido da desenvolvedora, priorização de funcionalidades para uso e commit antes dos ajustes de usabilidade. Formulário de nova reserva conectado à API; listagem paginada; confirmação de cancelamento; filtros administrativos por sala/usuário/datas. Conversão explícita para UTC−3, tratamento de regras/falhas/expiração de sessão e prevenção de envios simultâneos pela interface. Atualização de lista/disponibilidade após sucesso. Proxy autenticado compartilhado entre salas e reservas, mantendo Origin e JWT HttpOnly. Incluído `npm.cmd run test:smoke` e roteiro de retomada/validação. Nenhum código de backend ou migration alterado.
+
+**Arquivos afetados:** Rotas `frontend/app/api/reservations/`, componentes `reservation-form.tsx` e `reservation-list.tsx`, `workspace.tsx`, CSS da agenda, rotas de salas, `lib/backend-proxy.ts` (substitui room-proxy), `lib/request-origin.ts`, `lib/reservations.ts`, `lib/api-client.ts`, `scripts/smoke-test.mjs`, `package.json` e documentação de execução/arquitetura/decisões/tarefas/IA.
+
+**Validação:** **33 verificações HTTP de integração aprovadas** contra Next.js/FastAPI/PostgreSQL reais: sessões/CSRF, JSON inválido, criação, privacidade, listagem própria, filtros/papéis administrativos, conflitos, duração, horários passados, sala inativa, limite de três futuras, cancelamento próprio/de terceiros/admin, idempotência do cancelamento, histórico, atualização da disponibilidade, paginação e validação de parâmetros. Smoke test público passou com **5 verificações**; execução autenticada com conta temporária passou com **13 verificações**, incluída no teste de integração. Contas, salas e reservas de teste, identificadas por sufixo aleatório exclusivo, foram removidas ao final, preservando os demais dados. Build de produção passou, incluindo TypeScript. `git diff --check` verificado. Lint e suíte completa do backend não foram executados; interação visual no navegador permanece pendente.
+
+**Limitações:** Interface administrativa de salas ainda usa o Swagger; ajustes de usabilidade e testes manuais ficam pendentes no backlog. Sem refresh/revogação de JWT ou idempotência de criação no backend. Não foi realizado commit/push; a desenvolvedora mantém o controle da revisão e do commit. Servidor local existente preservado.
+
 ## 5. Modelo de registro
 
 ### DD/MM/AAAA — Título da atividade

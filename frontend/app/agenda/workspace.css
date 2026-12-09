@@ -1227,3 +1227,105 @@
     letter-spacing: 0.5px;
   }
 }
+.workspace-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.reservation-success {
+  margin-top: 22px;
+}
+.reservation-refresh {
+  width: auto;
+}
+.reservation-actions {
+  max-width: 230px;
+}
+.reservation-actions small {
+  display: block;
+  margin-top: 8px;
+  color: #718166;
+  line-height: 1.5;
+}
+.reservation-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+.reservation-filters label {
+  display: grid;
+  gap: 7px;
+  font-size: 0.875rem;
+  flex: 1 1 140px;
+}
+.reservation-filters input,
+.reservation-filters select {
+  font: inherit;
+  color: var(--forest);
+  min-width: 0;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #d6e1c9;
+  border-radius: 7px;
+  background-color: white;
+}
+.reservation-filters select {
+  appearance: none;
+  padding-right: 30px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%2355724d'/%3E%3C/svg%3E");
+  background-position: right 10px center;
+  background-repeat: no-repeat;
+}
+.reservation-filters button {
+  width: auto;
+}
+.reservation-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 20px;
+  color: #718166;
+  font-size: 0.875rem;
+}
+.reservation-pagination span {
+  margin-right: auto;
+}
+.reservation-pagination button {
+  width: auto;
+}
+.cancel-dialog-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 24px;
+  align-items: center;
+}
+.cancel-dialog-actions button {
+  flex: 1;
+  margin: 0;
+}
+@media (max-width: 600px) {
+  .workspace-header-actions {
+    margin-top: 20px;
+  }
+  .workspace-header-actions .new-reservation {
+    margin-top: 0;
+  }
+  .reservation-actions {
+    width: 100%;
+    max-width: none;
+  }
+  .workspace-sidebar nav button {
+    flex-direction: column;
+    text-align: center;
+  }
+  .cancel-dialog-actions {
+    flex-direction: column;
+  }
+  .cancel-dialog-actions button {
+    width: 100%;
+  }
+}
