@@ -10,6 +10,7 @@ Sistema de gerenciamento de reservas de salas de reunião, desenvolvido com foco
 - SQLAlchemy
 - Alembic
 - Docker
+- Next.js, React, TypeScript e Tailwind CSS (frontend)
 
 ## Estrutura do projeto
 
@@ -26,7 +27,9 @@ O projeto utiliza uma estrutura Monorepo, mantendo backend, frontend e documenta
 
 ## Status
 
-Backend com funcionalidades obrigatórias implementadas e revisão final validada. Cadastro, login JWT, identificação de usuários, autorização administrativa e provisionamento de administradores estão disponíveis. O gerenciamento de salas oferece cadastro, listagem, edição, desativação e disponibilidade por data. Reservas oferecem criação, listagem paginada com filtros administrativos e cancelamento. As regras R1 a R7 possuem testes, incluindo concorrência PostgreSQL. A suíte completa passou com 380 testes e o fluxo HTTP foi verificado na API executada pelo Docker Compose. Frontend e demais funcionalidades opcionais permanecem fora deste incremento.
+Backend com funcionalidades obrigatórias implementadas e revisão final validada. Cadastro, login JWT, identificação de usuários, autorização administrativa e provisionamento de administradores estão disponíveis. O gerenciamento de salas oferece cadastro, listagem, edição, desativação e disponibilidade por data. Reservas oferecem criação, listagem paginada com filtros administrativos e cancelamento. As regras R1 a R7 possuem testes, incluindo concorrência PostgreSQL. A suíte completa passou com 380 testes e o fluxo HTTP foi verificado na API executada pelo Docker Compose. A integração do frontend e demais funcionalidades opcionais permanecem pendentes.
+
+O frontend abre o login no endereço principal e oferece cadastro em `/cadastro`, ambos conectados à API. A sessão usa cookie HttpOnly no Next.js; `/agenda` valida o usuário autenticado e oferece saída da conta. Salas e disponibilidade do calendário também são consultadas na API, sem dados fictícios. Criação, listagem e cancelamento de reservas e operações administrativas ainda aguardam integração no frontend. As instruções de execução, configuração da URL do backend e os limites estão em [frontend/README.md](frontend/README.md).
 
 ## Execução local — Windows / PowerShell
 

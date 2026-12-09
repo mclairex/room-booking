@@ -1,36 +1,57 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+﻿# Sala Livre — Frontend
 
-## Getting Started
+Interface em Next.js, React, TypeScript e Tailwind CSS.
 
-First, run the development server:
+## Executar localmente
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+Na raiz do monorepo, com as dependências instaladas:
+
+```powershell
+cd frontend
+npm.cmd run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Abra http://localhost:3000. Para encerrar, pressione `Ctrl+C` no terminal.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Login e cadastro precisam do backend em execução. O servidor Next.js usa `API_BASE_URL`, com padrão local `http://127.0.0.1:8001`. Para outra porta, copie `frontend/.env.example` para `frontend/.env.local`, ajuste a URL e reinicie o frontend. Essa variável é exclusiva do servidor.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Para verificar a compilação de produção, execute dentro de `frontend`:
 
-## Learn More
+```powershell
+npm.cmd run build
+```
 
-To learn more about Next.js, take a look at the following resources:
+## Escopo atual
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+A raiz `/` e `/login` exibem o login funcional. `/cadastro` envia nome, e-mail e senha para a API e confirma a criação da conta; em seguida, o usuário pode entrar pelo login. As telas mantêm o design verde aprovado, com validações, mensagens de erro e estado de carregamento.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Login e cadastro ocupam toda a largura e no mínimo a altura da janela, com painéis lado a lado no desktop e empilhados no celular. Em janelas baixas ou com mensagens adicionais, a rolagem vertical mantém os campos acessíveis.
 
-## Deploy on Vercel
+O Next.js encaminha cadastro e login ao FastAPI por rotas de servidor. O JWT fica em cookie HttpOnly, SameSite=Lax e Secure em produção, com expiração correspondente à do token. Não é enviado no JSON ao navegador nem armazenado em localStorage. Requisições POST exigem Origin da própria aplicação. `/agenda` verifica a sessão por `/auth/me` e encaminha usuários sem sessão válida ao login; a saída remove o cookie local. Logout não revoga um JWT já emitido no backend.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+A conta, a sessão, as salas e a consulta de disponibilidade são reais. A agenda oferece visualizações de mês, semana e dia, seleção de sala/data e intervalos livres e ocupados, sem dados privados de terceiros. As salas incluem nome, número, capacidade, localização e estado administrativo. O estado de sala ativa é distinto da disponibilidade dos horários. Há tratamento de carregamento, erro, lista vazia e botão Atualizar dados. A data inicial utiliza `America/Fortaleza`; em telas estreitas, o calendário mantém rolagem horizontal.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+As rotas Next.js de leitura usam o cookie de sessão para consultar o backend e não armazenam as respostas em cache. Como o contrato de disponibilidade é diário, o calendário consulta as datas visíveis com até quatro requisições simultâneas, cancelando consultas antigas ao trocar de sala/período. Erros de consulta não são apresentados como horários livres. A visão mensal mostra o estado do dia; dia/semana listam os intervalos livres, e o painel da data selecionada também mostra os ocupados. As leituras não formam um snapshot único do mês, e datas passadas também são exibidas.
+
+Os dados fictícios e o formulário de reserva demonstrativo foram removidos. Criação/cancelamento de reservas, listagem das próprias reservas e operações administrativas ainda não têm interface funcional nesta etapa. A disponibilidade é informativa e não garante a criação de uma reserva.
+
+## Organização
+
+- `app/page.tsx`: login no endereço principal.
+- `app/login/page.tsx` e `app/cadastro/page.tsx`: rotas de autenticação.
+- `components/auth-form.tsx`: telas, formulários e ilustração.
+- `app/api/auth/[action]/route.ts`: cadastro, login e logout no servidor Next.js.
+- `lib/auth-server.ts`: comunicação com a API e validação da sessão.
+- `app/globals.css`: estilos e regras responsivas.
+- `app/layout.tsx`: idioma e metadados.
+- `app/icon.svg`: ícone do Sala Livre.
+- `app/agenda/page.tsx`: validação da sessão e entrada da agenda.
+- `app/agenda/workspace.css`: estilos da área de trabalho.
+- `components/workspace.tsx`: navegação, salas e calendário com dados reais.
+- `app/api/rooms/`: rotas autenticadas de consulta de salas e disponibilidade.
+- `lib/room-proxy.ts`: encaminhamento autenticado de consultas ao backend.
+- `lib/api-client.ts`: leitura e erros HTTP no cliente.
+- `lib/availability.ts`: tipos, fuso e derivação dos períodos ocupados.
+- `lib/calendar.ts`: cálculo dos períodos e datas do calendário.
+
+As fontes utilizam a pilha do sistema, sem download de fontes externas.

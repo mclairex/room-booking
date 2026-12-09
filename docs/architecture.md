@@ -10,6 +10,8 @@ O backend será responsável pela autenticação, autorização, processamento d
 
 O frontend será responsável pela apresentação das informações e interação dos usuários com a API.
 
+Na autenticação implementada, as telas React enviam requisições para rotas de servidor do Next.js, que chamam o FastAPI. O JWT permanece em cookie HttpOnly; a agenda valida a sessão pelo endpoint `/auth/me`. Login, cadastro, listagem de salas e disponibilidade do calendário estão integrados. As consultas de salas usam a mesma fronteira de servidor, sem expor o JWT ao JavaScript. Criação/listagem/cancelamento de reservas e operações administrativas ainda não têm interface integrada. As ADRs 022 e 023 detalham essa fronteira e seus limites.
+
 ## 2. Stack tecnológica
 
 ### Backend

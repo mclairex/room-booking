@@ -559,6 +559,40 @@ Manter somente o banco no Compose exigiria preparação manual da API; a imagem 
 
 Build da imagem concluído, API e banco saudáveis, processo da API sem root, `pip check` sem dependências quebradas no host e container, `alembic current` em 0003 e `alembic check` sem operações novas. Confirmados READ COMMITTED, timezone America/Fortaleza e lock_timeout 5s na conexão real. O schema de uso da API está atualizado para a revisão existente 0003; nenhuma nova migration foi criada nem antigas migrations de versão foram reescritas. O teste HTTP criou contas/sala/reserva identificadas por UUID e removeu exclusivamente seus dados ao final, preservando os demais registros e o volume. Os serviços permanecem disponíveis para a desenvolvedora.
 
+## ADR-022 — Autenticação do frontend por rotas Next.js e cookie HttpOnly
+
+**Status:** Implementada e validada por HTTP local.
+
+### Contexto e decisão
+
+Implementar login e cadastro reais mantendo as telas aprovadas. A raiz e `/login` mostram o login; `/cadastro` cria a conta pela API e apresenta confirmação com link para entrar. O Next.js atua como intermediário apenas nos endpoints de autenticação, sem alterar os contratos nem a autorização do FastAPI.
+
+O JWT recebido do backend é armazenado em cookie HttpOnly, SameSite=Lax, Path=/ e Secure em produção, com expiração lida do token recém-emitido. A leitura do payload define somente a validade do cookie; não substitui validação de assinatura ou autorização. A agenda consulta `/auth/me` no servidor a cada acesso, sem cache, e redireciona sessões ausentes/inválidas. Logout apaga o cookie. O token não aparece no JSON do login ao navegador nem em localStorage.
+
+POSTs exigem Origin correspondente ao protocolo e Host recebidos, inclusive no login e logout. A URL interna pode ser normalizada pelo Next.js; por isso o Host da requisição define a origem externa. Em produção, o proxy deve preservar o Host original e informar corretamente o protocolo HTTPS. Respostas de autenticação usam Cache-Control: no-store. Chamadas ao FastAPI possuem timeout, não seguem redirecionamentos e usam URL exclusiva do servidor via API_BASE_URL; o padrão 8001 corresponde ao ambiente local atual.
+
+### Alternativas e trade-offs
+
+Chamar a API diretamente do navegador exigiria CORS e exporia o Bearer token ao JavaScript. O intermediário mantém credenciais de sessão fora do JavaScript e evita mudanças no backend, ao custo de uma chamada adicional e da necessidade de executar o servidor Next.js. Uma biblioteca de autenticação e um armazenamento adicional de sessões seriam complexidade desnecessária neste incremento. HttpOnly reduz exposição do token, mas não dispensa controles contra XSS. Logout local não revoga o JWT antes de sua expiração; revogação e renovação não fazem parte do contrato existente.
+
+O cadastro não autentica automaticamente. Regras e validações permanecem no backend; a interface antecipa apenas restrições já previstas nos schemas. A autenticação real não torna os dados fictícios da agenda reais: CRUD de salas e reservas segue pendente de integração.
+
+## ADR-023 — Calendário por consultas diárias de disponibilidade
+
+**Status:** Implementada; contratos e integração HTTP validados localmente. Revisão visual pendente.
+
+### Decisão
+
+Reutilizar o contrato autenticado de listagem de salas e disponibilidade diária, sem novos endpoints no FastAPI. As rotas Next.js encaminham exclusivamente leituras de salas usando o cookie HttpOnly existente e respostas no-store. Não há proxy genérico de destinos fornecidos pelo cliente.
+
+O calendário consulta as datas visíveis e a data selecionada com no máximo quatro requisições simultâneas. Consultas antigas são abortadas ao trocar de sala/período. A seleção dentro do mesmo conjunto de datas aproveita as leituras já carregadas; Atualizar dados solicita novas leituras. Erros ficam distintos de horários livres. Salas inativas continuam visíveis, com a indisponibilidade administrativa explícita.
+
+Os períodos ocupados são o complemento dos intervalos livres dentro de 07h–20h no fuso documentado America/Fortaleza (UTC−3). Não se consultam nem inferem identidades, quantidade ou detalhes de reservas privadas. Intervalos adjacentes podem aparecer como um único período ocupado. O calendário mensal resume disponibilidade; as visões diária/semanal listam intervalos livres, sem posicionamento proporcional em uma grade de horas. Não se afirma disponibilidade no instante atual com base no status administrativo da sala.
+
+### Trade-offs
+
+Reutilizar a API evita ampliar o backend neste incremento, mas demanda até 42 leituras para uma grade mensal, mais uma se a data selecionada estiver fora dela. As respostas são snapshots diários independentes, sem consistência transacional de todo o mês. A concorrência limitada reduz pressão; não introduz cache de disponibilidade. Um endpoint de período seria alternativa futura se medições justificarem essa mudança. A consulta continua informativa: a criação deverá revalidar as regras transacionalmente no backend. Dados e ações demonstrativos de reservas foram retirados enquanto sua integração permanece pendente.
+
 ## Decisões pendentes
 
 Nenhuma decisão obrigatória do backend permanece pendente nesta revisão. Deploy público, observabilidade, CI, seed e frontend continuam opcionais. Ajustes de limites sob carga e coordenação de migrations para múltiplas réplicas dependem de um cenário de operação além desta entrega local.

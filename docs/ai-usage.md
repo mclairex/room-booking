@@ -293,6 +293,92 @@ A inclusão de uma ferramenta nesta seção não significa que ela já tenha sid
 
 **Observações:** O conteúdo de `previous/` não participa das execuções; `tmp/` é descartável e pode ser limpo pelo próprio Pytest. Nenhum arquivo do frontend, dado de negócio, migration ou permissão de arquivo foi alterado. Sem commit ou push.
 
+### 08/12/2026 — Mockup inicial do frontend
+
+**Ferramenta:** Codex.
+
+**Categoria:** Implementação / Documentação / Validação de compilação.
+
+**Contribuição:** Criação da prévia visual de login e cadastro no frontend existente, com identidade verde, ilustração SVG de sala de reunião, estilos responsivos, campos identificados por labels, alternância entre formulários e controle de visibilidade da senha. O envio apenas exibe uma mensagem informando que se trata de uma prévia. Fontes do sistema dispensam downloads externos. Nenhuma dependência foi adicionada.
+
+**Arquivos afetados:** `frontend/app/page.tsx`, `frontend/app/layout.tsx`, `frontend/app/globals.css`, `frontend/app/icon.svg`, `frontend/components/auth-preview.tsx`, `frontend/README.md`, `README.md`, `docs/tasks.md` e este registro.
+
+**Validação:** `npm.cmd run build` concluído com sucesso, incluindo compilação TypeScript e geração estática. Servidor de desenvolvimento iniciado e resposta HTTP 200 confirmada. A ferramenta de navegador ficou indisponível; inspeção visual e interações no navegador permanecem pendentes. Testes do backend e lint não foram executados neste incremento.
+
+**Limitações:** Sem chamadas à API, criação real de contas ou persistência de sessões. Nenhum commit, push ou publicação foi realizado.
+
+### 08/12/2026 — Área de trabalho e calendário demonstrativo
+
+**Ferramenta:** Codex.
+
+**Categoria:** Implementação / Documentação / Validação.
+
+**Contribuição:** Após aprovação da identidade visual do login, criação da rota `/agenda` no frontend existente. Interface com navegação entre agenda, salas e minhas reservas; calendário mensal, semanal e diário; mudança de período, botão Hoje e seleção de sala/data; painel do dia e próximos encontros; modal nativo de nova reserva com fechamento por Escape. Link explícito de exploração no login. Estilos adaptativos mantêm a paleta verde e usam rolagem horizontal no calendário em telas estreitas. Dados fictícios são identificados em todas as telas; não há autenticação simulada nem envio de reservas.
+
+**Decisões e limites:** Calendário implementado com recursos nativos de Date e React, sem adicionar dependências, suficiente para esta prévia. Funções de datas foram separadas da apresentação. A inicialização no cliente usa o fuso de negócio America/Fortaleza, evitando divergência entre o HTML estático e a data local. Detalhes de reservas de terceiros não são exibidos. Não foram importadas categorias de setores da imagem, pois não pertencem aos requisitos. Visões de dia/semana listam eventos por dia, sem posicionamento proporcional em uma grade de horas. Na integração, ocupação de terceiros deverá ser derivada do contrato de disponibilidade, sem pressupor acesso a reservas privadas. CRUD administrativo, cancelamento e disponibilidade real continuam pendentes.
+
+**Arquivos afetados:** `frontend/app/agenda/page.tsx`, `frontend/app/agenda/workspace.css`, `frontend/components/workspace-preview.tsx`, `frontend/lib/calendar.ts`, `frontend/components/auth-preview.tsx`, `frontend/app/globals.css`, README principal/do frontend, backlog e este registro.
+
+**Validação:** `npm.cmd run build` passou com TypeScript e geração estática da rota. Verificações executadas com assert do Node cobriram fevereiro bissexto, semanas completas de segunda a domingo, meses com quatro/seis linhas, navegação a partir de 31 de janeiro, viradas de ano e visões diária/semanal. `/agenda` retornou HTTP 200 no servidor de desenvolvimento já em execução. `git diff --check` sem erros. Revisão visual/interações pelo navegador pendentes: a ferramenta reportou host indisponível. Sem execução de lint ou testes do backend, que não foi alterado. Nenhuma dependência, commit, push ou publicação.
+
+### 08/12/2026 — Rotas de login e cadastro
+
+**Ferramenta:** Codex.
+
+**Contribuição:** Separação das telas aprovadas em `/login` e `/cadastro`, com títulos específicos e links de navegação. O componente visual existente é compartilhado, preservando a identidade do mockup e os recursos de campos e visibilidade de senha.
+
+**Arquivos afetados:** `frontend/app/login/page.tsx`, `frontend/app/cadastro/page.tsx`, `frontend/components/auth-preview.tsx`, `frontend/app/globals.css`, `frontend/README.md` e este registro.
+
+**Validação:** Build de produção executado com sucesso, incluindo TypeScript e geração das duas rotas. A integração real com a API não foi implementada neste ponto: a proposta de sessão com cookie HttpOnly foi apresentada para aprovação arquitetural conforme AGENTS.md. Os formulários continuam identificados como prévia. Sem mudança no backend, dependências, commit ou push.
+
+### 08/12/2026 — Descarte dos mockups de autenticação
+
+**Ferramenta:** Codex.
+
+**Contribuição:** A pedido explícito da desenvolvedora, remoção do componente `auth-preview.tsx`, das páginas `/login` e `/cadastro` e dos estilos exclusivos dessas telas. Preservados os estilos compartilhados pela agenda. A raiz passa a encaminhar para `/agenda`; removido o link que sugeria um login disponível. READMEs e backlog corrigidos para distinguir a autenticação implementada no backend da prévia demonstrativa restante no frontend.
+
+**Validação:** `npm.cmd run build` executado com sucesso, incluindo TypeScript e geração das rotas restantes. Nenhuma integração de autenticação, sessão ou mudança no backend foi implementada. Os registros históricos anteriores foram preservados. Sem commit ou push.
+
+### 08/12/2026 — Correção da interpretação e autenticação funcional no frontend
+
+**Ferramenta:** Codex.
+
+**Contribuição:** Após a desenvolvedora esclarecer que queria as telas implementadas, correção da remoção anterior. Login restaurado na raiz e em `/login`; cadastro em `/cadastro`, com o visual aprovado, campos identificados, mostrar senha, validação, carregamento, erros e confirmação de cadastro real. Criadas rotas Next.js para cadastro/login/logout, com cookie HttpOnly e proteção de origem. Agenda verifica o usuário no backend e apresenta perfil real e saída. Salas e reservas continuam explicitamente demonstrativas. A ADR-022 e os documentos de execução foram atualizados.
+
+**Arquivos afetados:** Páginas principal/login/cadastro/agenda, `frontend/components/auth-form.tsx`, `frontend/components/workspace-preview.tsx`, estilos globais/agenda, `frontend/app/api/auth/[action]/route.ts`, `frontend/lib/auth-server.ts`, `frontend/.env.example`, `frontend/.gitignore` (exceção apenas para o exemplo), READMEs e documentos de arquitetura, decisões, tarefas e uso de IA. Nenhum código do backend ou dependência foi alterado.
+
+**Validação:** Build final de produção passou, incluindo TypeScript e geração das rotas. Verificações HTTP contra Next.js e FastAPI reais: **14 verificações aprovadas**, cobrindo páginas, origem indevida, JSON malformado, validação 422, cadastro 201, e-mail duplicado 409, senha incorreta 401, preservação de espaços na senha, e-mail normalizado, cookie HttpOnly/SameSite/expiração, ausência de token no JSON, no-store, dados autenticados transmitidos à agenda, logout e bloqueio sem sessão. As primeiras verificações corrigiram a origem externa normalizada pelo Next.js e duas suposições do script de validação (capitalização do cabeçalho e conteúdo renderizado apenas no cliente). Todas as contas temporárias, identificadas por e-mail aleatório exclusivo, foram removidas ao final, preservando os demais registros. `git diff --check` verificado. Inspeção visual pelo navegador permanece pendente pela indisponibilidade já observada da ferramenta. Lint e suíte completa do backend não foram executados neste incremento.
+
+**Limitações:** Sessão usa o JWT existente, sem refresh ou revogação no backend. Produção exige HTTPS para cookie Secure. API_BASE_URL é exclusiva do servidor e tem padrão local 8001. Servidor de desenvolvimento existente preservado para acesso da desenvolvedora. Sem commit, push ou publicação.
+
+### 08/12/2026 — Responsividade de login e cadastro em tela inteira
+
+**Ferramenta:** Codex.
+
+**Contribuição:** Correção dos estilos compartilhados de login e cadastro para ocupar toda a largura e no mínimo a altura dinâmica da janela. Removidos largura máxima de 1400px, margens/padding externos, moldura arredondada e altura mínima fixa específica de monitores grandes. Mantidos limites de leitura no conteúdo interno. Colunas com minmax(0, …), espaçamentos adaptativos, formulário até 420px e ilustração com tamanho limitado. Em telas estreitas, os painéis ficam empilhados sem bordas externas; em janelas baixas, a decoração é reduzida. Conteúdo e mensagens continuam podendo gerar rolagem vertical, sem corte de campos ou uso de overflow:hidden na página.
+
+**Arquivos afetados:** `frontend/app/globals.css`, `frontend/README.md` e este registro. Autenticação e agenda preservadas.
+
+**Validação:** `npm.cmd run build` passou, incluindo TypeScript e compilação dos estilos. `git diff --check` sem erros. Revisão visual em múltiplas dimensões permanece pendente, pois o acesso ao navegador estava indisponível nesta sessão. Não foram executados lint, testes do backend ou novos testes de autenticação para esta alteração de CSS. Sem commit ou push.
+
+### 08/12/2026 — Salas e calendário com disponibilidade real
+
+**Ferramenta:** Codex.
+
+**Contribuição:** Próxima etapa do frontend: substituição da área de trabalho demonstrativa por consulta real de salas e disponibilidade, mantendo identidade visual e autenticação. Rotas de leitura Next.js reutilizam o JWT HttpOnly para consultar o FastAPI. Calendário mensal/semanal/diário com seleção, limite de quatro leituras concorrentes, cancelamento de consultas antigas e distinção entre carregamento/erro/ocupação. Estados de sala vazia/inativa e atualização manual. Períodos ocupados derivados da disponibilidade, sem informações privadas. Removidos dados fictícios e ações de reserva que não persistiam. Criação/cancelamento e listagem de reservas ficam para outra etapa.
+
+**Arquivos afetados:** `frontend/components/workspace.tsx` (substitui `workspace-preview.tsx`), página e CSS da agenda, rotas `frontend/app/api/rooms/`, `frontend/lib/room-proxy.ts`, `frontend/lib/api-client.ts`, `frontend/lib/availability.ts`, READMEs e documentação de arquitetura/decisões/tarefas/IA. Sem alteração no backend ou dependências.
+
+**Validação:** Build de produção com TypeScript passou. **11 verificações de intervalos/fuso** executadas com assert do Node: dia totalmente livre/ocupado, sala inativa, lacunas internas, extremos do expediente e ordenação de intervalos. **16 verificações HTTP** aprovadas contra Next.js/FastAPI/PostgreSQL reais: exigência de sessão, listagem com dados reais, no-store, disponibilidade antes/depois de reserva, privacidade, datas inválidas/ausentes, sala inexistente/ID inválido, inatividade e logout. Criadas conta, sala e reserva temporárias com identificador aleatório; removidas exclusivamente essas fixtures e conferida a limpeza. Revisão visual e interações pelo navegador continuam pendentes pela indisponibilidade da ferramenta; não foi executado lint nem a suíte completa do backend. `git diff --check` verificado. Sem commit ou push.
+
+### 08/12/2026 — Formatação e legibilidade do frontend
+
+**Ferramenta:** Codex e Prettier 3.6.2 executado via npm exec, sem adicionar dependências ao projeto.
+
+**Contribuição:** Padronização da indentação, quebras de linha, atributos JSX, expressões e declarações CSS nos arquivos de páginas, componentes, rotas e utilitários do frontend. Configurações Next.js/ESLint/TypeScript já estavam no formato e permaneceram iguais. Alterações limitadas à apresentação do código, preservando comportamento e visual.
+
+**Validação:** Prettier `--debug-check` executado com sucesso antes de aplicar `--write`. Build de produção passou após a formatação, incluindo TypeScript. `git diff --check` sem erros. Nenhum teste de negócio, lint, alteração de dependência, commit ou push.
+
 ## 5. Modelo de registro
 
 ### DD/MM/AAAA — Título da atividade
