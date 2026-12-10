@@ -888,6 +888,15 @@
 .room-preview-body .outline-button {
   margin-top: 10px;
 }
+.room-preview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.room-preview-actions .outline-button {
+  margin-top: 0;
+}
 .reservations-card {
   background: white;
   border: 1px solid #e3e8df;

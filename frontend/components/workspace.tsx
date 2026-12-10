@@ -20,6 +20,7 @@ import {
 import { ApiError, apiGet } from "@/lib/api-client";
 import { ReservationForm } from "@/components/reservation-form";
 import { ReservationList } from "@/components/reservation-list";
+import { DeactivateRoomDialog, RoomForm } from "@/components/room-admin";
 
 type DayResult = { data?: Availability; error?: string };
 const dateLabel = (date: Date) =>
@@ -79,7 +80,9 @@ function RoomWorkspace({ user, today }: { user: User; today: Date }) {
     "agenda",
   );
   const [reservationOpen, setReservationOpen] = useState(false);
-  const [reservationNotice, setReservationNotice] = useState("");
+  const [notice, setNotice] = useState("");
+  const [roomEditor, setRoomEditor] = useState<Room | "new" | null>(null);
+  const [deactivatingRoom, setDeactivatingRoom] = useState<Room | null>(null);
   const [rooms, setRooms] = useState<Room[]>([]);
   const [roomsLoading, setRoomsLoading] = useState(true);
   const [roomsError, setRoomsError] = useState("");
@@ -359,6 +362,19 @@ function RoomWorkspace({ user, today }: { user: User; today: Date }) {
             >
               Atualizar dados
             </button>
+            {section === "rooms" && user.role === "admin" && (
+              <button
+                type="button"
+                className="primary-button new-room"
+                disabled={roomsLoading}
+                onClick={() => {
+                  setNotice("");
+                  setRoomEditor("new");
+                }}
+              >
+                Nova sala
+              </button>
+            )}
             <button
               type="button"
               className="primary-button new-reservation"
@@ -368,7 +384,7 @@ function RoomWorkspace({ user, today }: { user: User; today: Date }) {
                 !rooms.some((room) => room.is_active)
               }
               onClick={() => {
-                setReservationNotice("");
+                setNotice("");
                 setReservationOpen(true);
               }}
             >
@@ -376,9 +392,9 @@ function RoomWorkspace({ user, today }: { user: User; today: Date }) {
             </button>
           </div>
         </header>
-        {reservationNotice && (
+        {notice && (
           <p className="preview-message reservation-success" role="status">
-            {reservationNotice}
+            {notice}
           </p>
         )}
         {section === "reservations" ? (
@@ -441,16 +457,44 @@ function RoomWorkspace({ user, today }: { user: User; today: Date }) {
                         {item.number ? ` · Nº ${item.number}` : ""}
                       </p>
                       <p>Até {item.capacity} pessoas</p>
-                      <button
-                        type="button"
-                        className="outline-button"
-                        onClick={() => {
-                          setRoomId(String(item.id));
-                          setSection("agenda");
-                        }}
-                      >
-                        Ver agenda
-                      </button>
+                      <div className="room-preview-actions">
+                        <button
+                          type="button"
+                          className="outline-button"
+                          onClick={() => {
+                            setRoomId(String(item.id));
+                            setSection("agenda");
+                          }}
+                        >
+                          Ver agenda
+                        </button>
+                        {user.role === "admin" && (
+                          <>
+                            <button
+                              type="button"
+                              className="outline-button"
+                              onClick={() => {
+                                setNotice("");
+                                setRoomEditor(item);
+                              }}
+                            >
+                              Editar
+                            </button>
+                            {item.is_active && (
+                              <button
+                                type="button"
+                                className="outline-button"
+                                onClick={() => {
+                                  setNotice("");
+                                  setDeactivatingRoom(item);
+                                }}
+                              >
+                                Desativar
+                              </button>
+                            )}
+                          </>
+                        )}
+                      </div>
                     </div>
                   </article>
                 ))}
@@ -775,7 +819,7 @@ function RoomWorkspace({ user, today }: { user: User; today: Date }) {
                             selectedResult?.data?.is_active === false
                           }
                           onClick={() => {
-                            setReservationNotice("");
+                            setNotice("");
                             setReservationOpen(true);
                           }}
                         >
@@ -814,10 +858,42 @@ function RoomWorkspace({ user, today }: { user: User; today: Date }) {
             onClose={() => setReservationOpen(false)}
             onCreated={(reservation) => {
               setReservationOpen(false);
-              setReservationNotice(
+              setNotice(
                 "Reserva confirmada! Você pode acompanhá-la em suas reservas.",
               );
               setRoomId(String(reservation.room_id));
+              refresh();
+            }}
+          />
+        )}
+        {roomEditor && (
+          <RoomForm
+            room={roomEditor === "new" ? null : roomEditor}
+            onClose={() => setRoomEditor(null)}
+            onSaved={(saved, message) => {
+              setRoomEditor(null);
+              setNotice(message);
+              setRooms((previous) =>
+                previous.some((item) => item.id === saved.id)
+                  ? previous.map((item) =>
+                      item.id === saved.id ? saved : item,
+                    )
+                  : [...previous, saved],
+              );
+              refresh();
+            }}
+          />
+        )}
+        {deactivatingRoom && (
+          <DeactivateRoomDialog
+            room={deactivatingRoom}
+            onClose={() => setDeactivatingRoom(null)}
+            onDeactivated={(saved) => {
+              setDeactivatingRoom(null);
+              setNotice(`${saved.name} foi desativada. As reservas existentes foram preservadas.`);
+              setRooms((previous) =>
+                previous.map((item) => (item.id === saved.id ? saved : item)),
+              );
               refresh();
             }}
           />
