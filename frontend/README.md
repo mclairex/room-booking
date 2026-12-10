@@ -35,7 +35,7 @@ A conta, a sessão, as salas e a consulta de disponibilidade são reais. A agend
 
 As rotas Next.js de leitura usam o cookie de sessão para consultar o backend e não armazenam as respostas em cache. Como o contrato de disponibilidade é diário, o calendário consulta as datas visíveis com até quatro requisições simultâneas, cancelando consultas antigas ao trocar de sala/período. Erros de consulta não são apresentados como horários livres. A visão mensal mostra o estado do dia; dia/semana listam os intervalos livres, e o painel da data selecionada também mostra os ocupados. As leituras não formam um snapshot único do mês, e datas passadas também são exibidas.
 
-O botão Nova reserva envia a sala e os horários à API com o fuso de Teresina (UTC−3). A confirmação só aparece após a resposta de sucesso. A aba Minhas reservas lista os registros do usuário com paginação de dez itens, preserva canceladas e permite cancelar com confirmação. O backend valida as regras, permissões, conflitos, limite de três reservas futuras e antecedência mínima de uma hora para cancelamento. Após alterações, listagem e disponibilidade são atualizadas.
+O botão Nova reserva envia a sala e os horários à API com o fuso de Teresina (UTC−3). O modal mostra os dados da sala, a duração calculada e uma linha do tempo do dia (07h–20h), e avisa sobre horário indisponível ou período inválido antes do envio (ADR-026). A confirmação só aparece após a resposta de sucesso. A aba Minhas reservas lista os registros do usuário com paginação de dez itens, preserva canceladas e permite cancelar com confirmação. O backend valida as regras, permissões, conflitos, limite de três reservas futuras e antecedência mínima de uma hora para cancelamento. Após alterações, listagem e disponibilidade são atualizadas.
 
 Administradores veem Reservas da equipe e podem filtrar por sala, ID de usuário e datas, além de cancelar conforme as mesmas regras. O cadastro, edição e desativação de salas ainda são feitos no Swagger da API; a interface administrativa de salas permanece pendente. O provisionamento de administrador está documentado no README principal. Se não houver salas, cadastre uma com a conta administrativa antes de testar a criação de reservas.
 
@@ -56,9 +56,12 @@ Abra http://127.0.0.1:3000. Confirme que `API_BASE_URL` corresponde à porta `AP
 Em outro terminal, dentro de `frontend`:
 
 ```powershell
+npm.cmd run test:unit
 npm.cmd run test:smoke
 npm.cmd run build
 ```
+
+`test:unit` cobre duração, limites, horário passado e sobreposição com o `node:test`; requer Node 22.18 ou superior, que executa TypeScript diretamente.
 
 O smoke test verifica páginas públicas, bloqueio de leituras sem sessão e proteção de origem. Se `TEST_EMAIL` e `TEST_PASSWORD` estiverem definidos no ambiente, também testa login, sessão, listagem real de salas/reservas e logout. Use uma conta de teste e não versione essas variáveis. O script não cria ou altera salas/reservas; não substitui os testes de negócio do backend nem a revisão no navegador.
 
@@ -81,7 +84,12 @@ Roteiro manual: cadastrar/entrar, selecionar sala/data, criar uma reserva futura
 - `lib/backend-proxy.ts`: encaminhamento autenticado de leituras e gravações ao backend.
 - `lib/request-origin.ts`: verificação de origem nas gravações de reservas.
 - `app/api/reservations/`: listagem, criação e cancelamento autenticados.
-- `components/reservation-form.tsx`: formulário de criação de reserva.
+- `components/reservation-form.tsx`: modal de criação de reserva.
+- `components/availability-timeline.tsx`: linha do tempo do dia no modal.
+- `components/ui/icon.tsx`: ícones compartilhados.
+- `styles/tokens.css`: cores, espaçamentos, raios e sombras.
+- `app/agenda/reservation-dialog.css`: estilos do modal; as cores vêm de `styles/tokens.css`.
+- `lib/use-day-availability.ts`: consulta de disponibilidade de uma sala e data.
 - `components/reservation-list.tsx`: listagem paginada, filtros administrativos e confirmação de cancelamento.
 - `lib/reservations.ts`: contratos e conversão dos horários da reserva.
 - `scripts/smoke-test.mjs`: verificações HTTP básicas para retomar os testes.

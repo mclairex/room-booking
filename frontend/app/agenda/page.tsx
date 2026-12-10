@@ -3,6 +3,7 @@ import { currentUser } from "@/lib/auth-server";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import "./workspace.css";
+import "./reservation-dialog.css";
 
 export default function AgendaPage() {
   return (

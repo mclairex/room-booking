@@ -391,6 +391,22 @@ A inclusão de uma ferramenta nesta seção não significa que ela já tenha sid
 
 **Limitações:** Interface administrativa de salas ainda usa o Swagger; ajustes de usabilidade e testes manuais ficam pendentes no backlog. Sem refresh/revogação de JWT ou idempotência de criação no backend. Não foi realizado commit/push; a desenvolvedora mantém o controle da revisão e do commit. Servidor local existente preservado.
 
+### 10/12/2026 — Refatoração do modal de nova reserva
+
+**Ferramenta:** Claude Code.
+
+**Categoria:** Implementação, testes e documentação.
+
+**Contribuição:** A partir da especificação da desenvolvedora: novo cabeçalho, detalhes da sala, indicador de duração, aviso de horário indisponível, linha do tempo com dados reais, orientações compactas e rodapé com Cancelar/Confirmar e carregamento. Corrigidos dois problemas encontrados na validação: o modal abria no canto superior esquerdo e um segundo Escape o fechava durante o envio. Decisões na ADR-026. Sem alteração no backend, migrations ou dependências.
+
+**Arquivos afetados:** `frontend/components/` (`reservation-form.tsx`, `availability-timeline.tsx`, `ui/icon.tsx`, `workspace.tsx`), `frontend/lib/` (`reservations.ts`, `availability.ts`, `use-day-availability.ts`), `frontend/app/agenda/` (`page.tsx`, `reservation-dialog.css`), `frontend/styles/tokens.css`, `frontend/scripts/period-test.mjs`, `frontend/package.json` e documentação.
+
+**Validação:** `npm run test:unit` (6 testes), `npm run test:smoke` (5 verificações públicas), `npm run build` e suíte do backend (380 testes) aprovados. Roteiro temporário no Edge headless com 41 verificações aprovadas, contra backend e PostgreSQL isolados e descartados ao final; inclui conflito concorrente, limite de reservas, envio duplicado, falha de consulta, teclado e larguras de 320 a 1280 px. O `npm run lint` continua reportando 5 erros e 1 aviso preexistentes em arquivos/trechos não relacionados.
+
+**Integração com a branch dev:** Resolvidos os conflitos preservando as duas decisões (a do modal passou a ADR-026) e adaptando o modal a `styles/tokens.css` e `components/ui/icon.tsx`. Após a integração, o roteiro no navegador (41 verificações) e a suíte do backend (397 testes) passaram novamente.
+
+**Observações:** Não houve teste com leitor de tela, Firefox, Safari ou dispositivo físico. A revisão humana permanece com a desenvolvedora.
+
 ## 5. Modelo de registro
 
 ### DD/MM/AAAA — Título da atividade

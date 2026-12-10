@@ -34,3 +34,9 @@ class UserResponse(BaseModel):
     email: EmailStr
     role: Literal["user", "admin"]
     created_at: datetime
+
+
+class UserRoleUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    role: Literal["user", "admin"]

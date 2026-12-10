@@ -50,3 +50,15 @@ export function occupiedIntervals(day: Availability): Interval[] {
     });
   return result;
 }
+
+// Half-open intervals: back-to-back reservations do not conflict.
+export function overlaps(
+  intervals: Interval[],
+  startAt: number,
+  endAt: number,
+): boolean {
+  return intervals.some(
+    (item) =>
+      startAt < Date.parse(item.end_at) && endAt > Date.parse(item.start_at),
+  );
+}

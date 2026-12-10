@@ -607,6 +607,52 @@ O formulário converte data e horário para o offset documentado de Teresina (UT
 
 O relógio do cliente apenas orienta a disponibilidade do botão Cancelar; a regra é revalidada pelo relógio do backend. Atualizações de lista/calendário são feitas após respostas bem-sucedidas, sem atualização otimista de dados persistidos. Erros de rede/timeout em gravações têm resultado potencialmente incerto: a interface orienta atualizar a lista antes de repetir, sem retry automático. Não foi adicionada idempotência a contratos existentes. O smoke test usa recursos nativos do Node, sem dependências novas, e pode verificar leitura autenticada com credenciais de teste fornecidas por ambiente. Não substitui testes de negócio ou interação no navegador. Administração de salas segue no Swagger até seu próximo incremento de interface.
 
+## ADR-025 — Gestão de papéis de usuário via API, complementando a ADR-011
+
+**Status:** Implementada e validada.
+
+### Decisão e justificativa
+
+A ADR-011 deixou a promoção para `admin` restrita ao comando local `create-admin`, rejeitando explicitamente um endpoint público de troca de papel por risco de elevação indevida de privilégios. Esta ADR não reverte aquela restrição, mas a complementa: o comando local continua sendo o único caminho de *bootstrap* (criar o primeiro administrador quando não existe nenhum). A partir daí, administradores já autenticados passam a gerenciar os papéis dos demais usuários por `GET /users` e `PATCH /users/{id}/role`, ambos exclusivos de `require_admin` — não há elevação de um usuário comum para admin sem que um admin existente já autorize a ação.
+
+Duas salvaguardas de negócio, não documentadas nos RFs originais (RF03 só define a existência dos dois papéis), foram adicionadas para evitar que o sistema fique sem nenhum administrador: um admin não pode alterar o próprio papel (`SelfRoleChangeError`, 409), e o último admin restante não pode ser rebaixado (`LastAdminError`, 409). A segunda proteção só é alcançável sob concorrência real — em qualquer chamada sequencial isolada, a primeira salvaguarda já impede esse estado — por isso seu teste usa duas transações PostgreSQL genuínas, no mesmo estilo da ADR-016.
+
+A consulta de `update_user_role` bloqueia, em uma única query ordenada por ID, o usuário-alvo e todas as linhas com papel `admin`, replicando a ordem única de bloqueio da ADR-016 para evitar deadlock entre dois rebaixamentos concorrentes que tentassem travar as mesmas linhas em ordens diferentes.
+
+### Alternativas consideradas
+
+- Manter a restrição total da ADR-011 e não expor gestão de papéis via API: descartada porque o produto pede explicitamente essa funcionalidade administrativa.
+- Permitir que o próprio admin se rebaixe, contanto que outro admin exista: descartada por simplicidade; o bloqueio incondicional de autorrebaixamento é mais simples de explicar e testar do que uma contagem condicional no mesmo request.
+
+### Trade-offs
+
+Não há reativação de uma promoção por engano além de outro admin reverter manualmente — não existe histórico/auditoria de mudança de papel nesta entrega. `GET /users` não pagina (lista completa); aceitável para o volume esperado de usuários do desafio, no mesmo raciocínio já registrado para `GET /rooms` na ADR-013.
+
+## ADR-026 — Disponibilidade e conflitos no modal de nova reserva
+
+**Status:** Implementada; validada por testes unitários e roteiro automatizado no navegador.
+
+### Contexto
+
+O modal só informava um conflito depois do envio, com o texto da API. As respostas 409 também cobrem limite de reservas e sala inativa, sem um código que as diferencie.
+
+### Decisão e justificativa
+
+- Reutilizar `GET /rooms/{room_id}/availability` para a linha do tempo e para detectar conflitos antes do envio. A resposta já omite dados pessoais; os ocupados são o complemento dos livres. Nenhum endpoint, atributo ou migration foi criado.
+- Consultar ao abrir o modal, ao trocar sala ou data, pelo botão Atualizar e após um 409. Mudar o horário reavalia os dados já consultados, sem nova requisição. Respostas de outra sala/data são descartadas.
+- Após um 409, consultar a disponibilidade novamente: havendo sobreposição, mostrar "Horário indisponível"; caso contrário, mostrar a mensagem da API.
+- Antecipar na interface duração, expediente, horário passado e sobreposição, em funções puras (`checkPeriod`, `overlaps`). Falha na consulta não bloqueia o envio: o backend continua sendo a fonte de verdade.
+
+### Alternativas consideradas
+
+- Comparar o texto da mensagem de conflito: acopla a interface à redação do backend.
+- Adicionar um código de erro à API: mais preciso, porém altera o contrato; reavaliar se outro cliente precisar distinguir os casos.
+- Biblioteca de componentes ou seletor de salas customizado: o `<dialog>` e o `<select>` nativos já oferecem teclado e leitores de tela.
+
+### Trade-offs
+
+A disponibilidade é uma fotografia e pode ficar desatualizada. Reservas adjacentes aparecem como um único bloco. Horários já decorridos do dia atual continuam em verde, pois a API descreve o dia inteiro; a validação de horário passado impede o envio. As constantes das regras existem no backend e no frontend e precisam mudar juntas. Se o limite de reservas e uma sobreposição ocorrerem ao mesmo tempo, a interface prioriza o conflito de horário.
+
 ## Decisões pendentes
 
 Nenhuma decisão obrigatória do backend permanece pendente nesta revisão. Deploy público, observabilidade, CI, seed e frontend continuam opcionais. Ajustes de limites sob carga e coordenação de migrations para múltiplas réplicas dependem de um cenário de operação além desta entrega local.

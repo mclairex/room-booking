@@ -5,6 +5,7 @@ from app.schemas.error import ErrorResponse, ValidationErrorResponse
 from app.routers.auth import router as auth_router
 from app.routers.room import router as room_router
 from app.routers.reservation import router as reservation_router
+from app.routers.user import router as user_router
 
 
 app = FastAPI(
@@ -21,6 +22,7 @@ register_error_handlers(app)
 app.include_router(auth_router)
 app.include_router(room_router)
 app.include_router(reservation_router)
+app.include_router(user_router)
 
 @app.get("/")
 def root():

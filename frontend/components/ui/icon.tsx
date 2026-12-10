@@ -1,0 +1,104 @@
+export type IconName =
+  | "mail"
+  | "lock"
+  | "person"
+  | "eye"
+  | "check"
+  | "calendar"
+  | "room"
+  | "alert"
+  | "calendarPlus"
+  | "clock"
+  | "close"
+  | "stopwatch"
+  | "unavailable"
+  | "users";
+
+export function Icon({ name }: { name: IconName }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {name === "mail" && (
+        <>
+          <rect x="3" y="5" width="18" height="14" rx="3" />
+          <path d="m4 7 8 6 8-6" />
+        </>
+      )}
+      {name === "lock" && (
+        <>
+          <rect x="5" y="10" width="14" height="11" rx="3" />
+          <path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" />
+        </>
+      )}
+      {name === "person" && (
+        <>
+          <circle cx="12" cy="8" r="4" />
+          <path d="M5 21v-2a7 7 0 0 1 14 0v2" />
+        </>
+      )}
+      {name === "eye" && (
+        <>
+          <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+          <circle cx="12" cy="12" r="3" />
+        </>
+      )}
+      {name === "check" && <path d="m5 12 4 4L19 6" />}
+      {name === "calendar" && (
+        <>
+          <rect x="3" y="5" width="18" height="16" rx="3" />
+          <path d="M7 3v4m10-4v4M3 11h18m-13 5h2m4 0h2" />
+        </>
+      )}
+      {name === "room" && (
+        <>
+          <rect x="3" y="4" width="18" height="13" rx="2" />
+          <path d="M8 21h8m-4-4v4" />
+        </>
+      )}
+      {name === "alert" && (
+        <>
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 7.5v5.5m0 3.5h.01" />
+        </>
+      )}
+      {name === "calendarPlus" && (
+        <>
+          <rect x="3" y="5" width="18" height="16" rx="3" />
+          <path d="M7 3v4m10-4v4M3 11h18m-9 2.5v5M9.5 16h5" />
+        </>
+      )}
+      {name === "clock" && (
+        <>
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 7v5l3 2" />
+        </>
+      )}
+      {name === "close" && <path d="m6 6 12 12M18 6 6 18" />}
+      {name === "stopwatch" && (
+        <>
+          <circle cx="12" cy="14" r="7.5" />
+          <path d="M9.5 3h5M12 3v3.5m0 4V14m6-6 1.5-1.5" />
+        </>
+      )}
+      {name === "unavailable" && (
+        <>
+          <circle cx="12" cy="12" r="9" />
+          <path d="m5.7 5.7 12.6 12.6" />
+        </>
+      )}
+      {name === "users" && (
+        <>
+          <circle cx="9" cy="8" r="3.5" />
+          <path d="M3 20c0-3.5 2.5-6 6-6s6 2.5 6 6m1-15.5a3.5 3.5 0 0 1 0 7m2 3c2 1 3 3 3 5.5" />
+        </>
+      )}
+    </svg>
+  );
+}
