@@ -8,8 +8,13 @@ export type IconName =
   | "room"
   | "alert"
   | "calendarPlus"
+  | "chevronDown"
   | "clock"
   | "close"
+  | "door"
+  | "logout"
+  | "mapPin"
+  | "plus"
   | "stopwatch"
   | "unavailable"
   | "users";
@@ -80,7 +85,30 @@ export function Icon({ name }: { name: IconName }) {
           <path d="M12 7v5l3 2" />
         </>
       )}
+      {name === "chevronDown" && <path d="m6 9 6 6 6-6" />}
       {name === "close" && <path d="m6 6 12 12M18 6 6 18" />}
+      {name === "door" && (
+        <>
+          <path d="M6 21V4a1 1 0 0 1 1-1h6v18" />
+          <path d="M13 3l5 2v16" />
+          <path d="M3 21h18" />
+          <circle cx="10" cy="12" r=".6" fill="currentColor" stroke="none" />
+        </>
+      )}
+      {name === "logout" && (
+        <>
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+          <path d="m16 17 5-5-5-5" />
+          <path d="M21 12H9" />
+        </>
+      )}
+      {name === "mapPin" && (
+        <>
+          <path d="M12 21s7-6.5 7-12a7 7 0 1 0-14 0c0 5.5 7 12 7 12Z" />
+          <circle cx="12" cy="9" r="2.5" />
+        </>
+      )}
+      {name === "plus" && <path d="M12 5v14M5 12h14" />}
       {name === "stopwatch" && (
         <>
           <circle cx="12" cy="14" r="7.5" />

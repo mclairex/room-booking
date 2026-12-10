@@ -407,6 +407,62 @@ A inclusão de uma ferramenta nesta seção não significa que ela já tenha sid
 
 **Observações:** Não houve teste com leitor de tela, Firefox, Safari ou dispositivo físico. A revisão humana permanece com a desenvolvedora.
 
+### 10/12/2026 — Formatação de room-admin.tsx
+
+**Ferramenta:** Codex.
+
+**Contribuição:** Revisão da indentação com dois espaços e ajuste de linhas em branco em `frontend/components/room-admin.tsx`, preservando o conteúdo e a lógica existentes.
+
+**Validação:** Comparação antes/depois confirmou alterações somente em whitespace; parser TypeScript confirmou sintaxe TSX válida; `git diff --check` sem erros. Testes funcionais não executados para esta alteração de formatação.
+
+### 10/12/2026 — Formatação dos componentes de reservas
+
+**Ferramenta:** Codex.
+
+**Contribuição:** Correção da indentação com dois espaços e padronização das linhas em branco em `frontend/components/reservation-form.tsx` e `frontend/components/reservation-list.tsx`, sem alterar a lógica.
+
+**Validação:** Comparação antes/depois confirmou somente mudanças de whitespace nos componentes; sintaxe TSX validada pelo parser TypeScript; `git diff --check` sem erros. Testes funcionais não executados para esta alteração de formatação.
+
+### 10/12/2026 — Ajuste da largura de indentação das reservas
+
+**Ferramenta:** Codex.
+
+**Contribuição:** Após a desenvolvedora indicar que a formatação anterior não atendia ao esperado, alterada a indentação de dois para quatro espaços por nível em `frontend/components/reservation-form.tsx` e `frontend/components/reservation-list.tsx`, incluindo JSX e continuações.
+
+**Validação:** Comparação confirmou somente alterações de whitespace; parser TypeScript confirmou sintaxe TSX válida; `git diff --check` sem erros. Testes funcionais não executados.
+
+### 10/12/2026 — Comentários das reservas em português
+
+**Ferramenta:** Codex.
+
+**Contribuição:** Tradução dos quatro comentários de `frontend/components/reservation-form.tsx` para português. `reservation-list.tsx` foi revisado e não contém comentários a traduzir. Código e formatação preservados.
+
+**Validação:** Comparação confirmou alterações restritas aos comentários; `git diff --check` sem erros. Testes funcionais não executados.
+
+### 10/12/2026 — Indentação dos arquivos da barra lateral
+
+**Ferramenta:** Codex.
+
+**Contribuição:** Padronização da indentação em quatro espaços por nível em `frontend/components/workspace.tsx` e `frontend/app/agenda/workspace.css`. Preservados o código, os comentários e as regras CSS.
+
+**Validação:** Comparação antes/depois confirmou alterações restritas ao espaçamento inicial das linhas; sintaxe TSX validada pelo parser TypeScript; `git diff --check` sem erros. Testes funcionais não executados para esta alteração de formatação.
+
+### 10/12/2026 — Refatoração do modal de cadastro de salas e menu de conta
+
+**Ferramenta:** Claude Code.
+
+**Categoria:** Implementação.
+
+**Objetivo:** Alinhar visual e funcionalmente o modal de cadastro/edição de salas (`RoomForm`) ao padrão já estabelecido pelo modal de nova reserva, e mover o indicador de perfil do usuário da base da barra lateral para um menu suspenso no canto superior direito.
+
+**Contribuição:** Reestruturado `frontend/components/room-admin.tsx` reaproveitando as classes `booking-header`/`booking-body`/`booking-footer` já existentes em `reservation-dialog.css`; adicionados erros por campo (nome, capacidade, localização) espelhando as validações já aplicadas pelo backend (`RoomCreate`), cartão informativo de disponibilidade inicial e botão de cadastro desabilitado enquanto o formulário estiver incompleto. Adicionados os ícones `door`, `mapPin`, `plus`, `chevronDown` e `logout` em `frontend/components/ui/icon.tsx`. Criado o componente `AccountMenu` em `frontend/components/workspace.tsx`, substituindo o bloco `preview-profile` da barra lateral e o antigo botão "Sair da conta" por um menu suspenso (avatar, nome, cargo e "Sair do sistema"), com fechamento ao clicar fora ou pressionar Esc.
+
+**Arquivos afetados:** `frontend/components/room-admin.tsx`, `frontend/components/ui/icon.tsx`, `frontend/app/agenda/reservation-dialog.css`, `frontend/components/workspace.tsx`, `frontend/app/agenda/workspace.css`.
+
+**Validação:** `tsc --noEmit` sem erros; `eslint` nos arquivos alterados sem erros novos (comparado contra o estado anterior via `git stash`); `npm run test:unit` com 6/6 testes passando. Teste de smoke (`npm run test:smoke`) não executado, pois exige o stack completo via Docker.
+
+**Observações:** Por decisão da desenvolvedora, o item "Meu perfil" foi omitido do menu de conta por não existir ainda uma tela de perfil no projeto. Não houve verificação visual no navegador nesta sessão.
+
 ## 5. Modelo de registro
 
 ### DD/MM/AAAA — Título da atividade

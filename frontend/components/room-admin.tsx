@@ -5,6 +5,9 @@ import { useRouter } from "next/navigation";
 import type { Room } from "@/lib/availability";
 import { ApiError, apiRequest } from "@/lib/api-client";
 import { roomPayload } from "@/lib/rooms";
+import { Icon } from "@/components/ui/icon";
+
+type RoomField = "name" | "capacity" | "location";
 
 export function RoomForm({
   room,
@@ -20,7 +23,18 @@ export function RoomForm({
   const submitting = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<
+    Partial<Record<RoomField, string>>
+  >({});
+  const [name, setName] = useState(room?.name ?? "");
+  const [location, setLocation] = useState(room?.location ?? "");
+  const [capacity, setCapacity] = useState(String(room?.capacity ?? 4));
+
   const editing = !!room;
+  const validCapacity =
+    Number.isInteger(Number(capacity)) && Number(capacity) > 0;
+  const incomplete = !name.trim() || !location.trim() || !validCapacity;
+
   useEffect(() => {
     dialog.current?.showModal();
   }, []);
@@ -28,10 +42,30 @@ export function RoomForm({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting.current) return;
-    const payload = roomPayload(new FormData(event.currentTarget));
+
+    const form = event.currentTarget;
+    const payload = roomPayload(new FormData(form));
+    const errors: Partial<Record<RoomField, string>> = {};
+
+    if (!payload.name.trim()) errors.name = "O nome da sala é obrigatório.";
+    if (!Number.isInteger(payload.capacity) || payload.capacity <= 0)
+      errors.capacity = "Informe uma capacidade maior que zero.";
+    if (!payload.location.trim())
+      errors.location = "Informe a localização da sala.";
+    if (Object.keys(errors).length) {
+      setFieldErrors(errors);
+      setError("");
+
+      const first = Object.keys(errors)[0] as RoomField;
+      (form.elements.namedItem(first) as HTMLInputElement)?.focus();
+      return;
+    }
+
+    setFieldErrors({});
     submitting.current = true;
     setBusy(true);
     setError("");
+
     try {
       const result = await apiRequest<Room>(
         editing ? `/api/rooms/${room.id}` : "/api/rooms",
@@ -41,15 +75,19 @@ export function RoomForm({
           body: JSON.stringify(payload),
         },
       );
+
       onSaved(
         result,
-        editing ? "Sala atualizada com sucesso." : "Sala cadastrada e já disponível para reservas.",
+        editing
+          ? "Sala atualizada com sucesso."
+          : `Sala cadastrada com sucesso! A sala ${result.name} está disponível para novas reservas.`,
       );
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         router.replace("/login");
         return;
       }
+
       setError(
         error instanceof ApiError
           ? error.message
@@ -63,92 +101,187 @@ export function RoomForm({
 
   return (
     <dialog
-      className="reservation-dialog"
+      className="reservation-dialog booking-dialog"
       ref={dialog}
       aria-labelledby="room-form-title"
+      aria-describedby="room-form-description"
       onCancel={(event) => {
         if (busy) event.preventDefault();
         else onClose();
       }}
     >
-      <div className="dialog-heading">
-        <span className="form-eyebrow">
-          {editing ? "EDITAR SALA" : "NOVA SALA"}
+      <header className="booking-header">
+        <span className="booking-header-icon">
+          <Icon name="door" />
         </span>
+        <div>
+          <h2 id="room-form-title">
+            {editing ? "Editar sala" : "Cadastrar sala"}
+          </h2>
+          <p id="room-form-description">
+            {editing
+              ? "Ajuste os dados desta sala. O status atual é preservado."
+              : "Preencha as informações para disponibilizar uma nova sala na agenda."}
+          </p>
+        </div>
         <button
           type="button"
+          className="booking-close"
           aria-label="Fechar formulário de sala"
           disabled={busy}
           onClick={onClose}
         >
-          ×
+          <Icon name="close" />
         </button>
-      </div>
-      <h2 id="room-form-title">
-        {editing ? "Ajuste os dados desta sala." : "Um novo espaço para reunir pessoas."}
-      </h2>
-      <p>
-        {editing
-          ? "O status da sala é preservado nesta edição."
-          : "A sala é cadastrada ativa e já aparece na agenda."}
-      </p>
-      <form className="reservation-form" onSubmit={submit} aria-busy={busy}>
-        <label htmlFor="room-name">
-          Nome
-          <input
-            id="room-name"
-            name="name"
-            type="text"
-            maxLength={150}
-            defaultValue={room?.name ?? ""}
-            required
+      </header>
+
+      <form onSubmit={submit} aria-busy={busy}>
+        <div className="booking-body reservation-form">
+          <label htmlFor="room-name">
+            <span>
+              Nome da sala <span className="required-asterisk">*</span>
+            </span>
+            <input
+              id="room-name"
+              name="name"
+              type="text"
+              placeholder="Ex.: Sala de reuniões"
+              maxLength={150}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              required
+              disabled={busy}
+              aria-invalid={!!fieldErrors.name}
+              aria-describedby={
+                fieldErrors.name ? "room-name-error" : undefined
+              }
+            />
+            {fieldErrors.name && (
+              <p className="field-error" id="room-name-error">
+                {fieldErrors.name}
+              </p>
+            )}
+          </label>
+          <div className="room-form-row">
+            <label htmlFor="room-number">
+              Número (opcional)
+              <input
+                id="room-number"
+                name="number"
+                type="text"
+                placeholder="Ex.: 204"
+                maxLength={20}
+                defaultValue={room?.number ?? ""}
+                disabled={busy}
+              />
+            </label>
+            <label htmlFor="room-capacity">
+              <span>
+                Capacidade <span className="required-asterisk">*</span>
+              </span>
+              <div className="booking-room-field room-capacity-field">
+                <Icon name="users" />
+                <input
+                  id="room-capacity"
+                  name="capacity"
+                  type="number"
+                  min={1}
+                  max={2147483647}
+                  value={capacity}
+                  onChange={(event) => setCapacity(event.target.value)}
+                  required
+                  disabled={busy}
+                  aria-invalid={!!fieldErrors.capacity}
+                  aria-describedby={
+                    fieldErrors.capacity ? "room-capacity-error" : undefined
+                  }
+                />
+                <span className="unit-suffix">pessoas</span>
+              </div>
+              {fieldErrors.capacity && (
+                <p className="field-error" id="room-capacity-error">
+                  {fieldErrors.capacity}
+                </p>
+              )}
+            </label>
+          </div>
+          <label htmlFor="room-location">
+            <span>
+              Localização <span className="required-asterisk">*</span>
+            </span>
+            <div className="booking-room-field">
+              <Icon name="mapPin" />
+              <input
+                id="room-location"
+                name="location"
+                type="text"
+                placeholder="Ex.: 2º andar, bloco A"
+                maxLength={255}
+                value={location}
+                onChange={(event) => setLocation(event.target.value)}
+                required
+                disabled={busy}
+                aria-invalid={!!fieldErrors.location}
+                aria-describedby={
+                  fieldErrors.location ? "room-location-error" : undefined
+                }
+              />
+            </div>
+            {fieldErrors.location && (
+              <p className="field-error" id="room-location-error">
+                {fieldErrors.location}
+              </p>
+            )}
+          </label>
+          {!editing && (
+            <div className="room-status-card">
+              <Icon name="check" />
+              <div>
+                <strong>
+                  Disponibilidade
+                  <span className="room-status-badge">Ativa</span>
+                </strong>
+                <p>A sala estará disponível para reservas após o cadastro.</p>
+              </div>
+            </div>
+          )}
+          {error && (
+            <div className="booking-alert" role="alert">
+              <Icon name="alert" />
+              <div>
+                <strong>Não foi possível salvar a sala</strong>
+                <p>{error}</p>
+              </div>
+            </div>
+          )}
+        </div>
+        <footer className="booking-footer">
+          <button
+            type="button"
+            className="outline-button"
             disabled={busy}
-          />
-        </label>
-        <label htmlFor="room-number">
-          Número (opcional)
-          <input
-            id="room-number"
-            name="number"
-            type="text"
-            maxLength={20}
-            defaultValue={room?.number ?? ""}
-            disabled={busy}
-          />
-        </label>
-        <label htmlFor="room-capacity">
-          Capacidade
-          <input
-            id="room-capacity"
-            name="capacity"
-            type="number"
-            min={1}
-            max={2147483647}
-            defaultValue={room?.capacity ?? 4}
-            required
-            disabled={busy}
-          />
-        </label>
-        <label htmlFor="room-location">
-          Localização
-          <input
-            id="room-location"
-            name="location"
-            type="text"
-            maxLength={255}
-            defaultValue={room?.location ?? ""}
-            required
-            disabled={busy}
-          />
-        </label>
-        {error && (
-          <p className="auth-error" role="alert">
-            {error}
-          </p>
-        )}
-        <button type="submit" className="primary-button" disabled={busy}>
-          {busy ? "Salvando…" : editing ? "Salvar alterações" : "Cadastrar sala"}
-        </button>
+            onClick={onClose}
+          >
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            className="primary-button"
+            disabled={busy || incomplete}
+            data-loading={busy || undefined}
+          >
+            {busy ? (
+              <span className="spinner" aria-hidden="true" />
+            ) : (
+              <Icon name="plus" />
+            )}
+            {busy
+              ? "Salvando…"
+              : editing
+                ? "Salvar alterações"
+                : "Cadastrar sala"}
+          </button>
+        </footer>
       </form>
     </dialog>
   );
@@ -168,25 +301,33 @@ export function DeactivateRoomDialog({
   const submitting = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
   useEffect(() => {
     dialog.current?.showModal();
   }, []);
 
   async function deactivate() {
     if (submitting.current) return;
+
     submitting.current = true;
     setBusy(true);
     setError("");
+
     try {
-      const result = await apiRequest<Room>(`/api/rooms/${room.id}/deactivate`, {
-        method: "PATCH",
-      });
+      const result = await apiRequest<Room>(
+        `/api/rooms/${room.id}/deactivate`,
+        {
+          method: "PATCH",
+        },
+      );
+
       onDeactivated(result);
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         router.replace("/login");
         return;
       }
+
       setError(
         error instanceof ApiError
           ? error.message
