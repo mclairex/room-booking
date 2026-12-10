@@ -87,8 +87,69 @@
   color: var(--color-status-free);
   pointer-events: none;
 }
-.booking-dialog .booking-room-field select {
+.booking-dialog .booking-room-field :is(select, input) {
   padding-left: 40px;
+}
+/* Room form: reuses .booking-room-field for any input with a leading icon. */
+.room-capacity-field input {
+  padding-right: 70px;
+}
+.room-capacity-field .unit-suffix {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  translate: 0 -50%;
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+.room-form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 15px;
+}
+.required-asterisk {
+  color: var(--color-status-error);
+  margin-left: 2px;
+}
+.room-status-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: var(--radius-sm);
+  background: var(--color-status-free-bg);
+  color: var(--color-status-free);
+}
+.booking-dialog .room-status-card svg {
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+}
+.room-status-card strong {
+  display: flex;
+  align-items: center;
+  font-weight: 650;
+  color: var(--foreground);
+}
+.room-status-card p {
+  margin: 4px 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+.room-status-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--color-status-free);
+  color: white;
+  font-size: 0.6875rem;
+  font-weight: 650;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
 }
 .booking-room-details {
   display: flex;
@@ -344,5 +405,8 @@
   }
   .booking-footer button {
     flex: 1;
+  }
+  .room-form-row {
+    grid-template-columns: 1fr;
   }
 }
