@@ -5,7 +5,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.models.user import User
-from app.schemas.user import UserCreate, UserResponse
+from app.schemas.user import UserCreate, UserResponse, UserRoleUpdate
 
 
 @pytest.fixture
@@ -118,3 +118,26 @@ def test_response_exposes_only_public_fields():
         "created_at": created_at,
     }
     assert "-03:00" in response.model_dump_json()
+
+
+@pytest.mark.parametrize("role", ["user", "admin"])
+def test_role_update_accepts_known_roles(role):
+    update = UserRoleUpdate.model_validate({"role": role})
+
+    assert update.role == role
+
+
+@pytest.mark.parametrize("role", ["owner", "", None])
+def test_role_update_rejects_unknown_roles(role):
+    with pytest.raises(ValidationError):
+        UserRoleUpdate.model_validate({"role": role})
+
+
+def test_role_update_rejects_extra_fields():
+    with pytest.raises(ValidationError) as error:
+        UserRoleUpdate.model_validate({"role": "admin", "id": 1})
+
+    assert any(
+        item["loc"] == ("id",) and item["type"] == "extra_forbidden"
+        for item in error.value.errors()
+    )

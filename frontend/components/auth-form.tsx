@@ -3,53 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
+import { Icon } from "@/components/ui/icon";
 
 type Mode = "login" | "register";
 type Field = "name" | "email" | "password";
-
-function Icon({
-  name,
-}: {
-  name: "mail" | "lock" | "person" | "eye" | "check";
-}) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      {name === "mail" && (
-        <>
-          <rect x="3" y="5" width="18" height="14" rx="3" />
-          <path d="m4 7 8 6 8-6" />
-        </>
-      )}
-      {name === "lock" && (
-        <>
-          <rect x="5" y="10" width="14" height="11" rx="3" />
-          <path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" />
-        </>
-      )}
-      {name === "person" && (
-        <>
-          <circle cx="12" cy="8" r="4" />
-          <path d="M5 21v-2a7 7 0 0 1 14 0v2" />
-        </>
-      )}
-      {name === "eye" && (
-        <>
-          <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
-          <circle cx="12" cy="12" r="3" />
-        </>
-      )}
-      {name === "check" && <path d="m5 12 4 4L19 6" />}
-    </svg>
-  );
-}
 
 function MeetingRoom() {
   return (

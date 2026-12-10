@@ -21,36 +21,11 @@ import { ApiError, apiGet } from "@/lib/api-client";
 import { ReservationForm } from "@/components/reservation-form";
 import { ReservationList } from "@/components/reservation-list";
 import { DeactivateRoomDialog, RoomForm } from "@/components/room-admin";
+import { Icon } from "@/components/ui/icon";
 
 type DayResult = { data?: Availability; error?: string };
 const dateLabel = (date: Date) =>
   date.toLocaleDateString("pt-BR", { day: "numeric", month: "long" });
-
-function Glyph({ name }: { name: "calendar" | "room" }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      {name === "calendar" ? (
-        <>
-          <rect x="3" y="5" width="18" height="16" rx="3" />
-          <path d="M7 3v4m10-4v4M3 11h18m-13 5h2m4 0h2" />
-        </>
-      ) : (
-        <>
-          <rect x="3" y="4" width="18" height="13" rx="2" />
-          <path d="M8 21h8m-4-4v4" />
-        </>
-      )}
-    </svg>
-  );
-}
 
 export function Workspace({ user }: { user: User }) {
   const [today, setToday] = useState<Date | null>(null);
@@ -296,7 +271,7 @@ function RoomWorkspace({ user, today }: { user: User; today: Date }) {
               aria-current={section === id ? "page" : undefined}
               onClick={() => setSection(id)}
             >
-              <Glyph name={icon} />
+              <Icon name={icon} />
               {label}
             </button>
           ))}
@@ -417,7 +392,7 @@ function RoomWorkspace({ user, today }: { user: User; today: Date }) {
           </div>
         ) : !rooms.length ? (
           <section className="workspace-state">
-            <Glyph name="room" />
+            <Icon name="room" />
             <h2>Ainda não há salas cadastradas.</h2>
             <p>
               As salas aparecerão aqui quando forem cadastradas por um
@@ -508,7 +483,7 @@ function RoomWorkspace({ user, today }: { user: User; today: Date }) {
                   >
                     <div className="room-summary-main">
                       <span className="summary-icon">
-                        <Glyph name="room" />
+                        <Icon name="room" />
                       </span>
                       <div>
                         <label htmlFor="room-filter">SALA DE REUNIÃO</label>
@@ -550,7 +525,7 @@ function RoomWorkspace({ user, today }: { user: User; today: Date }) {
                   >
                     <article className="status-card">
                       <span className="status-card-icon">
-                        <Glyph name="room" />
+                        <Icon name="room" />
                       </span>
                       <div>
                         <p className="form-eyebrow">DISPONIBILIDADE AGORA</p>
@@ -578,7 +553,7 @@ function RoomWorkspace({ user, today }: { user: User; today: Date }) {
                     </article>
                     <article className="status-card">
                       <span className="status-card-icon">
-                        <Glyph name="calendar" />
+                        <Icon name="calendar" />
                       </span>
                       <div>
                         <p className="form-eyebrow">

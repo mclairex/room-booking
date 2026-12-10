@@ -1,0 +1,56 @@
+/* Design tokens — única fonte de verdade para cor, espaçamento, raio e sombra.
+   Consome-se via var(--nome) nos arquivos CSS do projeto. */
+:root {
+  /* Cor — marca */
+  --color-forest: #1f4433;
+  --color-forest-dark: #16301f;
+  --color-lime: #d8edab;
+
+  /* Cor — destaque (âmbar), reservado para o que precisa chamar atenção */
+  --color-accent: #c97c2c;
+  --color-accent-soft: #f6e6d2;
+
+  /* Cor — texto */
+  --color-text-strong: #1e2b23;
+  --color-text-muted: #5c6b5e;
+  --color-text-faint: #8a9388;
+
+  /* Cor — superfície */
+  --color-background: #f4f6f2;
+  --color-surface: #ffffff;
+  --color-border: #e4e9df;
+
+  /* Cor — semânticas de status */
+  --color-status-free: #4d6934;
+  --color-status-free-bg: #eaf2dc;
+  --color-status-partial: #3d6469;
+  --color-status-partial-bg: #e0eff1;
+  --color-status-busy: #8a5a3e;
+  --color-status-busy-bg: #f4e8df;
+  --color-status-error: #8f3a2e;
+  --color-status-error-bg: #fff1ed;
+
+  /* Espaçamento — escala de 4px */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  /* Raio */
+  --radius-sm: 8px;
+  --radius-lg: 14px;
+
+  /* Sombra */
+  --shadow-card: 0 3px 5px #244e3a0c;
+  --shadow-modal: 0 30px 100px #18392533;
+
+  /* Compatibilidade com nomes já usados no projeto */
+  --background: var(--color-background);
+  --foreground: var(--color-text-strong);
+  --forest: var(--color-forest);
+  --lime: var(--color-lime);
+  --muted: var(--color-text-muted);
+}
