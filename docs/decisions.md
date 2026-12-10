@@ -628,6 +628,31 @@ A consulta de `update_user_role` bloqueia, em uma única query ordenada por ID, 
 
 Não há reativação de uma promoção por engano além de outro admin reverter manualmente — não existe histórico/auditoria de mudança de papel nesta entrega. `GET /users` não pagina (lista completa); aceitável para o volume esperado de usuários do desafio, no mesmo raciocínio já registrado para `GET /rooms` na ADR-013.
 
+## ADR-026 — Disponibilidade e conflitos no modal de nova reserva
+
+**Status:** Implementada; validada por testes unitários e roteiro automatizado no navegador.
+
+### Contexto
+
+O modal só informava um conflito depois do envio, com o texto da API. As respostas 409 também cobrem limite de reservas e sala inativa, sem um código que as diferencie.
+
+### Decisão e justificativa
+
+- Reutilizar `GET /rooms/{room_id}/availability` para a linha do tempo e para detectar conflitos antes do envio. A resposta já omite dados pessoais; os ocupados são o complemento dos livres. Nenhum endpoint, atributo ou migration foi criado.
+- Consultar ao abrir o modal, ao trocar sala ou data, pelo botão Atualizar e após um 409. Mudar o horário reavalia os dados já consultados, sem nova requisição. Respostas de outra sala/data são descartadas.
+- Após um 409, consultar a disponibilidade novamente: havendo sobreposição, mostrar "Horário indisponível"; caso contrário, mostrar a mensagem da API.
+- Antecipar na interface duração, expediente, horário passado e sobreposição, em funções puras (`checkPeriod`, `overlaps`). Falha na consulta não bloqueia o envio: o backend continua sendo a fonte de verdade.
+
+### Alternativas consideradas
+
+- Comparar o texto da mensagem de conflito: acopla a interface à redação do backend.
+- Adicionar um código de erro à API: mais preciso, porém altera o contrato; reavaliar se outro cliente precisar distinguir os casos.
+- Biblioteca de componentes ou seletor de salas customizado: o `<dialog>` e o `<select>` nativos já oferecem teclado e leitores de tela.
+
+### Trade-offs
+
+A disponibilidade é uma fotografia e pode ficar desatualizada. Reservas adjacentes aparecem como um único bloco. Horários já decorridos do dia atual continuam em verde, pois a API descreve o dia inteiro; a validação de horário passado impede o envio. As constantes das regras existem no backend e no frontend e precisam mudar juntas. Se o limite de reservas e uma sobreposição ocorrerem ao mesmo tempo, a interface prioriza o conflito de horário.
+
 ## Decisões pendentes
 
 Nenhuma decisão obrigatória do backend permanece pendente nesta revisão. Deploy público, observabilidade, CI, seed e frontend continuam opcionais. Ajustes de limites sob carga e coordenação de migrations para múltiplas réplicas dependem de um cenário de operação além desta entrega local.

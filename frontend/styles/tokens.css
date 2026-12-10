@@ -29,6 +29,11 @@
   --color-status-busy-bg: #f4e8df;
   --color-status-error: #8f3a2e;
   --color-status-error-bg: #fff1ed;
+  --color-status-error-border: #ecd5cf;
+
+  /* Cor — linha do tempo e foco */
+  --color-timeline-busy: #f1c4ba;
+  --color-focus: #7eaa61;
 
   /* Espaçamento — escala de 4px */
   --space-1: 4px;
