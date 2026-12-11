@@ -479,6 +479,22 @@ A inclusão de uma ferramenta nesta seção não significa que ela já tenha sid
 
 **Observações:** Não houve teste com o backend real nem login real. Os testes do backend não foram executados, pois nenhum arquivo do backend mudou.
 
+### 11/12/2026 — Painel de Controle de usuários (sidebar recolhível e filtro por nome)
+
+**Ferramenta:** Claude Code.
+
+**Categoria:** Implementação / Documentação.
+
+**Objetivo:** Tornar a barra lateral recolhível, filtrar a lista de reservas por nome de usuário em vez de ID, e adicionar um Painel de Controle administrativo para listar usuários e alterar seus perfis (`user`/`admin`). Funcionalidade solicitada pela desenvolvedora, fora do escopo original de `docs/requirements.md`.
+
+**Contribuição:** No front-end, adicionado estado `sidebarCollapsed` (persistido em `localStorage`) e botão de alternância no padrão visual já existente (`btn btn-outline btn-icon`); o filtro "ID do usuário" de `ReservationList` foi trocado por um `<select>` com os nomes vindos de `/api/users`. Identificada e corrigida a ausência da rota de proxy `frontend/app/api/users/route.ts` (o front-end já tentava consumi-la, mas ela nunca existira, então a resolução de nomes sempre falhava silenciosamente) e constatado que o container Docker do backend estava rodando uma imagem desatualizada, sem o roteador de usuários; resolvido com `docker compose up -d --build backend`. Para o Painel de Controle, criado `frontend/components/admin-panel.tsx` (tabela com busca por nome/e-mail e filtro de perfil, ambos client-side, seguindo o padrão já usado em `RoomList`) e a rota de proxy `frontend/app/api/users/[id]/role/route.ts`, reaproveitando integralmente os endpoints `GET /users` e `PATCH /users/{id}/role` já existentes no backend (nenhuma alteração no backend foi necessária). A pedido da desenvolvedora, a funcionalidade de redefinição de senha pelo administrador foi removida do escopo por violar KISS/YAGNI, evitando a necessidade de uma migration adicional (`password_changed_at`) que só existiria para sustentar essa funcionalidade.
+
+**Arquivos afetados:** `frontend/components/workspace.tsx`, `frontend/components/reservation-list.tsx`, `frontend/components/admin-panel.tsx` (novo), `frontend/components/ui/icon.tsx`, `frontend/app/agenda/workspace.css`, `frontend/app/api/users/route.ts` (novo), `frontend/app/api/users/[id]/role/route.ts` (novo), `docs/ai-usage.md`.
+
+**Validação:** `tsc --noEmit` sem erros; `eslint` nos arquivos alterados com os mesmos 4 erros pré-existentes no projeto (confirmado via `git stash`, nenhum novo introduzido); `npm run test:unit` com 7/7. Confirmado por teste manual da desenvolvedora que a resolução de nomes na tela de Reservas voltou a funcionar após o rebuild do container. O Painel de Controle em si (listagem, busca, filtro e troca de perfil) ainda não foi verificado visualmente no navegador nesta sessão.
+
+**Observações:** Não há teste automatizado novo no backend, pois nenhum endpoint novo foi criado ali — a listagem e a troca de perfil já eram cobertas por `backend/tests/test_user_api.py`.
+
 ## 5. Modelo de registro
 
 ### DD/MM/AAAA — Título da atividade
