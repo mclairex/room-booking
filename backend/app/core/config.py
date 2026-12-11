@@ -2,7 +2,7 @@ from pathlib import Path
 from typing import Literal
 from zoneinfo import ZoneInfo
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL, make_url
 
@@ -22,8 +22,21 @@ class Settings(BaseSettings):
     database_lock_timeout_ms: int = Field(default=5000, ge=1, le=60000)
     timezone: Literal["America/Fortaleza"] = "America/Fortaleza"
     jwt_secret_key: SecretStr = Field(min_length=32)
+    jwt_secret_key_file: Path | None = None
     jwt_algorithm: Literal["HS256"] = "HS256"
     access_token_expire_minutes: int = Field(default=30, gt=0)
+
+    @model_validator(mode="before")
+    @classmethod
+    def read_jwt_secret_key_file(cls, data: object) -> object:
+        # No Docker, a chave pode vir de um arquivo gerado na primeira inicialização.
+        if isinstance(data, dict) and not data.get("jwt_secret_key") and data.get("jwt_secret_key_file"):
+            try:
+                key = Path(data["jwt_secret_key_file"]).read_text(encoding="utf-8").strip()
+            except OSError:
+                raise ValueError("Não foi possível ler o arquivo de JWT_SECRET_KEY_FILE.") from None
+            data = {**data, "jwt_secret_key": key}
+        return data
 
     @property
     def business_timezone(self) -> ZoneInfo:

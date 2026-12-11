@@ -22,9 +22,9 @@ A utilização dessas ferramentas tem como objetivo auxiliar na produtividade, o
 |---|---|
 | ChatGPT | Planejamento, estudo de conceitos, análise de requisitos e elaboração inicial da documentação. |
 | Codex | Revisão do repositório, documentação, correções de configuração e persistência e testes de integração. |
-| Claude Code | Ferramenta prevista para análise técnica, auxílio na implementação e documentação. |
+| Claude Code | Implementação e refatoração do frontend (modais de salas, redesign das telas, painel de controle de usuários), revisão final de conformidade com os requisitos e documentação. |
 
-A inclusão de uma ferramenta nesta seção não significa que ela já tenha sido utilizada na implementação do código.
+As contribuições efetivas de cada ferramenta estão detalhadas no histórico abaixo.
 
 ## 4. Histórico de contribuições
 
@@ -494,6 +494,38 @@ A inclusão de uma ferramenta nesta seção não significa que ela já tenha sid
 **Validação:** `tsc --noEmit` sem erros; `eslint` nos arquivos alterados com os mesmos 4 erros pré-existentes no projeto (confirmado via `git stash`, nenhum novo introduzido); `npm run test:unit` com 7/7. Confirmado por teste manual da desenvolvedora que a resolução de nomes na tela de Reservas voltou a funcionar após o rebuild do container. O Painel de Controle em si (listagem, busca, filtro e troca de perfil) ainda não foi verificado visualmente no navegador nesta sessão.
 
 **Observações:** Não há teste automatizado novo no backend, pois nenhum endpoint novo foi criado ali — a listagem e a troca de perfil já eram cobertas por `backend/tests/test_user_api.py`.
+
+### 11/12/2026 — Revisão de conformidade com o desafio e explicação da R1
+
+**Ferramenta:** Claude Code.
+
+**Categoria:** Revisão / Documentação.
+
+**Objetivo:** Comparar o PDF do desafio com o código e a documentação, explicar no README a estratégia de concorrência da R1 em linguagem simples e corrigir informações desatualizadas.
+
+**Contribuição:** Revisão dos requisitos funcionais, das regras R1 a R7 e dos requisitos técnicos contra routers, serviços, schemas, models, migrations e testes. Nenhuma divergência foi encontrada na lógica de negócio. A desenvolvedora pediu que esta etapa cobrisse apenas a explicação da R1 e a atualização de informações desatualizadas. Adicionada ao README a seção "Concorrência da R1", com base na exclusion constraint `ex_reservations_no_overlap` da migration `0003`, no tratamento do erro em `create_reservation` e nos testes de concorrência existentes. Atualizados o total de testes (380 → 397) e as menções à interface administrativa de salas como pendente, que já havia sido entregue no frontend. Atualizada a descrição do Claude Code na tabela de ferramentas. Entradas históricas deste registro e de `docs/tasks.md`/`docs/decisions.md` foram preservadas.
+
+**Arquivos afetados:** `README.md`, `frontend/README.md`, `docs/architecture.md`, `docs/ai-usage.md`.
+
+**Validação:** Suíte do backend executada com PostgreSQL do Docker Compose: 396 testes aprovados e 1 erro de ambiente (permissão do Windows ao limpar `backend/.pytest/tmp`). O arquivo afetado (`tests/test_database.py`) foi reexecutado com outro diretório temporário: 14 testes aprovados, totalizando 397. Os nomes e o comportamento dos testes citados na seção da R1 foram conferidos no código. Nenhum código foi alterado.
+
+**Observações:** As pendências identificadas nesta revisão foram tratadas na etapa seguinte, registrada abaixo.
+
+### 11/12/2026 — `docker compose up` em máquina limpa e seções obrigatórias do README
+
+**Ferramenta:** Claude Code.
+
+**Categoria:** Implementação / Testes / Documentação.
+
+**Objetivo:** Atender aos itens do desafio que a revisão de conformidade apontou como pendentes: subir a aplicação com `docker compose up` sem preparação prévia e incluir no README as seções de decisões de arquitetura, trade-offs e o que ficou de fora.
+
+**Contribuição:** Valores padrão de desenvolvimento para as variáveis do banco no `docker-compose.yml`. Suporte a `JWT_SECRET_KEY_FILE` em `Settings`, com geração da chave no `CMD` do Dockerfile e armazenamento no volume `backend_data` (ADR-027). Uma primeira versão gerava a chave só na memória do processo da API; ao validá-la, constatou-se que `docker compose exec ... alembic current` falhava por falta da chave. Essa versão foi substituída pela abordagem com arquivo. No README, foram adicionadas as seções "Início rápido", "Decisões de arquitetura", "Decisões sobre pontos ambíguos do enunciado", "Trade-offs aceitos conscientemente" e "O que ficou de fora e o que eu faria com mais tempo", e atualizada a seção do Docker Compose. Três testes novos em `tests/test_config.py` (cinco casos) cobrem leitura do arquivo, prioridade da variável direta, arquivo ausente e chave curta.
+
+**Arquivos afetados:** `docker-compose.yml`, `backend/Dockerfile`, `backend/app/core/config.py`, `backend/tests/test_config.py`, `README.md`, `docs/decisions.md`, `docs/ai-usage.md`.
+
+**Validação:** Cópia limpa dos arquivos versionados, sem `.env`, executada como projeto Compose separado em portas alternativas: imagem construída, migrations até `0003`, aviso de geração da chave, `alembic current` via `exec` em `0003 (head)`, cadastro, login e `/auth/me` funcionando, token válido após reiniciar o backend e `create-admin` carregando a configuração até a solicitação de senha. Containers e volumes da cópia foram removidos ao final. `tests/test_config.py`: 21 testes aprovados; suíte completa do backend com PostgreSQL: 402 testes aprovados. Frontend: `npm run test:unit` (7/7) e `npm run build` aprovados; `npm run lint` com 7 erros e 1 aviso, registrados no README e não corrigidos nesta etapa.
+
+**Observações:** O ambiente da desenvolvedora, que já tem `JWT_SECRET_KEY` no `.env`, continua usando essa chave. A mudança só vale para o container dela depois de `docker compose up -d --build backend`.
 
 ## 5. Modelo de registro
 

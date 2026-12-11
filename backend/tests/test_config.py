@@ -9,6 +9,7 @@ from app.core.config import Settings
 def settings_data(monkeypatch):
     for variable in (
         "JWT_SECRET_KEY",
+        "JWT_SECRET_KEY_FILE",
         "JWT_ALGORITHM",
         "ACCESS_TOKEN_EXPIRE_MINUTES",
     ):
@@ -55,6 +56,40 @@ def test_rejects_invalid_jwt_settings(settings_data, field, value):
         Settings(_env_file=None, **settings_data)
 
     assert any(item["loc"] == (field,) for item in error.value.errors())
+
+
+@pytest.mark.parametrize("direct_value", [None, ""])
+def test_jwt_secret_can_be_read_from_file(settings_data, tmp_path, direct_value):
+    secret_file = tmp_path / "jwt_secret_key"
+    secret_file.write_text("file-only-key-with-at-least-32-characters\n", encoding="utf-8")
+    settings_data["jwt_secret_key"] = direct_value
+    if direct_value is None:
+        del settings_data["jwt_secret_key"]
+
+    settings = Settings(_env_file=None, jwt_secret_key_file=secret_file, **settings_data)
+
+    assert settings.jwt_secret_key.get_secret_value() == "file-only-key-with-at-least-32-characters"
+    assert "file-only-key" not in repr(settings)
+
+
+def test_direct_jwt_secret_takes_precedence_over_file(settings_data, tmp_path):
+    secret_file = tmp_path / "jwt_secret_key"
+    secret_file.write_text("file-only-key-with-at-least-32-characters", encoding="utf-8")
+
+    settings = Settings(_env_file=None, jwt_secret_key_file=secret_file, **settings_data)
+
+    assert settings.jwt_secret_key.get_secret_value() == settings_data["jwt_secret_key"]
+
+
+@pytest.mark.parametrize("content", [None, "short"])
+def test_rejects_missing_or_invalid_jwt_secret_file(settings_data, tmp_path, content):
+    secret_file = tmp_path / "jwt_secret_key"
+    if content is not None:
+        secret_file.write_text(content, encoding="utf-8")
+    del settings_data["jwt_secret_key"]
+
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, jwt_secret_key_file=secret_file, **settings_data)
 
 
 def test_access_token_expiration_can_be_configured(settings_data):

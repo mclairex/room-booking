@@ -541,7 +541,7 @@ Testes HTTP verificam mensagens, redação de senhas/entradas, JSON malformado, 
 
 ## ADR-021 — Execução completa do backend pelo Docker Compose
 
-**Status:** Implementada e validada em ambiente local.
+**Status:** Implementada e validada em ambiente local. A exigência de `.env` e de chave JWT preenchida no Compose foi substituída pela ADR-027.
 
 ### Decisão e configuração
 
@@ -684,6 +684,35 @@ Priorizar a informação operacional e dar significado às cores, sem alterar re
 - A tela Salas faz uma consulta de disponibilidade por sala ativa.
 - Para usuários comuns, que não podem filtrar a listagem, as próximas reservas são obtidas com até duas consultas (primeira e última página de 100 itens).
 - Os botões das telas (`.btn`) e os dos modais (`.primary-button`/`.outline-button`) são classes separadas, para não alterar o tamanho dos botões dos modais.
+
+## ADR-027 — `docker compose up` sem preparação prévia
+
+**Status:** Implementada e validada em uma cópia limpa do repositório, sem `.env`.
+
+### Contexto
+
+O enunciado exige que `docker compose up` suba a aplicação e o banco. Pela ADR-021, o Compose exigia `.env` com credenciais e `JWT_SECRET_KEY` preenchida, e gerar a chave pedia um ambiente virtual Python. Numa máquina limpa, `docker compose up` falhava antes de subir os serviços.
+
+### Decisão
+
+- As variáveis do banco no Compose passam a ter valores padrão iguais aos de `.env.example`, que já eram públicos e exclusivos de desenvolvimento. Um `.env` existente continua tendo prioridade.
+- A configuração aceita `JWT_SECRET_KEY_FILE`, usado somente quando `JWT_SECRET_KEY` estiver ausente ou vazia. `JWT_SECRET_KEY` informada diretamente continua com prioridade, e as validações (mínimo de 32 caracteres) valem para os dois caminhos.
+- No container, se não houver chave nem arquivo, o comando de inicialização gera uma chave com `secrets.token_urlsafe(32)` e a grava, com `umask 077`, em `/app/data/jwt_secret_key`, no volume `backend_data`. O Compose define `JWT_SECRET_KEY_FILE` com esse caminho.
+- A geração fica no `CMD` do Dockerfile, e não em um script `.sh`, para evitar quebra por conversão de fim de linha (CRLF) em clones no Windows.
+
+### Justificativa
+
+Mantém a regra da ADR-010: nenhuma chave padrão no repositório ou na imagem. Como o arquivo fica num volume e a configuração o lê, a mesma chave vale para a API, para `alembic` e para `app.cli` executados com `docker compose exec`, e os tokens continuam válidos depois de reiniciar o container.
+
+### Alternativas consideradas
+
+- **Chave fixa de desenvolvimento no `docker-compose.yml`**: mais simples, mas distribui um segredo conhecido e contraria a ADR-010.
+- **Gerar a chave só na memória do processo da API**: foi testada e descartada, porque comandos executados com `docker compose exec` não recebiam a chave e falhavam ao carregar a configuração, e os tokens deixavam de valer a cada reinício.
+- **Manter o `.env` obrigatório**: preserva o comportamento anterior, mas não atende ao requisito de subir em máquina limpa.
+
+### Trade-offs
+
+A chave gerada fica em um volume Docker. Quem acessa o Docker do host consegue lê-la, assim como já consegue ler o banco. Remover os volumes gera uma chave nova e invalida os tokens. As credenciais padrão do banco servem só para desenvolvimento local, e o banco continua publicado apenas em `127.0.0.1`. A execução pelo ambiente virtual não muda: `JWT_SECRET_KEY` continua obrigatória no `.env`.
 
 ## Decisões pendentes
 
