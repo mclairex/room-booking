@@ -714,6 +714,40 @@ Mantém a regra da ADR-010: nenhuma chave padrão no repositório ou na imagem. 
 
 A chave gerada fica em um volume Docker. Quem acessa o Docker do host consegue lê-la, assim como já consegue ler o banco. Remover os volumes gera uma chave nova e invalida os tokens. As credenciais padrão do banco servem só para desenvolvimento local, e o banco continua publicado apenas em `127.0.0.1`. A execução pelo ambiente virtual não muda: `JWT_SECRET_KEY` continua obrigatória no `.env`.
 
+## ADR-028 — Tour de primeiro acesso no frontend
+
+**Status:** Aceita
+
+### Contexto
+
+Novos usuários precisam conhecer as funções principais sem um manual. O tour é apenas de apresentação: não altera regras de negócio nem dados.
+
+### Decisão
+
+- Usar o **driver.js 1.14.0** (versão fixa) para overlay, destaque, posicionamento do popover e teclado.
+- Centralizar as etapas em `frontend/lib/onboarding.ts`, filtradas pelo papel, e localizar os elementos por atributos `data-tour`.
+- Registrar a conclusão ou dispensa em `localStorage`, na chave `sala-livre:onboarding:v1:<id do usuário>`.
+- Omitir do tour, e da contagem, os elementos que não estiverem na tela.
+
+### Justificativa
+
+A biblioteca tem licença MIT, não tem dependências e não depende da versão do React. O estado do tour é uma preferência de interface: perdê-lo só faz o convite reaparecer, o que não justifica coluna, migration e endpoint.
+
+### Alternativas consideradas
+
+- **react-joyride 3.2.0**: integrada ao React e compatível com a versão 19, mas com dez dependências.
+- **shepherd.js 16.0.0**: licença AGPL-3.0, restritiva demais para este projeto.
+- **Componente próprio**: exigiria reimplementar posicionamento, foco e teclado.
+- **Persistência no banco**: lembraria o estado em qualquer aparelho, ao custo de alterar o backend.
+
+### Trade-offs
+
+- O convite reaparece em outro navegador ou aparelho e após limpar os dados do navegador. Contas já existentes também o veem uma vez.
+- Se o banco for recriado, um ID pode se repetir e o novo usuário não verá o convite naquele navegador.
+- O driver.js manipula o DOM fora do React; o componente destrói o tour ao desmontar.
+- Em telas de até 900 px, as células do mês encolhem enquanto o calendário está destacado, para o popover não cobri-lo.
+- Omitir a etapa do painel de controle é só apresentação: quem protege o painel continua sendo o backend.
+
 ## Decisões pendentes
 
 Nenhuma decisão obrigatória do backend permanece pendente nesta revisão. Deploy público, observabilidade, CI, seed e frontend continuam opcionais. Ajustes de limites sob carga e coordenação de migrations para múltiplas réplicas dependem de um cenário de operação além desta entrega local.

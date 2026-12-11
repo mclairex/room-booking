@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { User } from "@/lib/auth-server";
 import {
     calendarDays,
@@ -23,6 +23,7 @@ import { ReservationForm } from "@/components/reservation-form";
 import { ReservationList } from "@/components/reservation-list";
 import { DeactivateRoomDialog, RoomForm } from "@/components/room-admin";
 import { AdminPanel } from "@/components/admin-panel";
+import { Onboarding } from "@/components/onboarding";
 import { Icon } from "@/components/ui/icon";
 import { DayBar } from "@/components/day-bar";
 import { RoomList } from "@/components/room-list";
@@ -80,6 +81,14 @@ function RoomWorkspace({ user, today }: { user: User; today: Date }) {
     const [loggingOut, setLoggingOut] = useState(false);
     const [logoutError, setLogoutError] = useState("");
     const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+    const [tourActive, setTourActive] = useState(false);
+    const endTour = useCallback(() => setTourActive(false), []);
+
+    // Os elementos apresentados ficam na agenda, por isso voltamos a ela.
+    function startTour() {
+        setSection("agenda");
+        setTourActive(true);
+    }
 
     useEffect(() => {
         setSidebarCollapsed(localStorage.getItem("sidebar-collapsed") === "1");
@@ -293,6 +302,7 @@ function RoomWorkspace({ user, today }: { user: User; today: Date }) {
                         <button
                             key={id}
                             type="button"
+                            data-tour={`nav-${id}`}
                             aria-current={section === id ? "page" : undefined}
                             title={sidebarCollapsed ? label : undefined}
                             onClick={() => setSection(id)}
@@ -308,6 +318,7 @@ function RoomWorkspace({ user, today }: { user: User; today: Date }) {
                             </span>
                             <button
                                 type="button"
+                                data-tour="nav-admin"
                                 aria-current={section === "admin" ? "page" : undefined}
                                 title={sidebarCollapsed ? "Painel de Controle" : undefined}
                                 onClick={() => setSection("admin")}
@@ -334,6 +345,7 @@ function RoomWorkspace({ user, today }: { user: User; today: Date }) {
                         user={user}
                         loggingOut={loggingOut}
                         onLogout={logout}
+                        onStartTour={startTour}
                     />
                 </div>
                 {logoutError && <p role="alert">{logoutError}</p>}
@@ -355,6 +367,7 @@ function RoomWorkspace({ user, today }: { user: User; today: Date }) {
                         {section !== "admin" && (
                             <button
                                 type="button"
+                                data-tour="new-reservation"
                                 className={`btn ${section === "rooms" && isAdmin ? "btn-outline" : "btn-primary"}`}
                                 disabled={
                                     roomsLoading ||
@@ -502,6 +515,7 @@ function RoomWorkspace({ user, today }: { user: User; today: Date }) {
                             <div className="agenda-layout">
                                 <section
                                     className="card calendar-card"
+                                    data-tour="calendar"
                                     aria-label="Calendário da sala"
                                 >
                                     <div className="calendar-toolbar">
@@ -791,6 +805,13 @@ function RoomWorkspace({ user, today }: { user: User; today: Date }) {
                         }}
                     />
                 )}
+                <Onboarding
+                    user={user}
+                    active={tourActive}
+                    ready={section === "agenda" && !roomsLoading}
+                    onStart={startTour}
+                    onEnd={endTour}
+                />
             </main>
         </div>
     );
@@ -800,10 +821,12 @@ function AccountMenu({
     user,
     loggingOut,
     onLogout,
+    onStartTour,
 }: {
     user: User;
     loggingOut: boolean;
     onLogout: () => void;
+    onStartTour: () => void;
 }) {
     const [open, setOpen] = useState(false);
     const menu = useRef<HTMLDivElement>(null);
@@ -851,6 +874,17 @@ function AccountMenu({
                         <span>{roleLabel}</span>
                     </div>
                     <div className="account-panel-divider" />
+                    <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                            setOpen(false);
+                            onStartTour();
+                        }}
+                    >
+                        <Icon name="help" />
+                        Tour pelo sistema
+                    </button>
                     <button
                         type="button"
                         className="account-panel-logout"

@@ -2,8 +2,10 @@ import { Workspace } from "@/components/workspace";
 import { currentUser } from "@/lib/auth-server";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import "driver.js/dist/driver.css";
 import "./workspace.css";
 import "./reservation-dialog.css";
+import "./onboarding.css";
 
 export default function AgendaPage() {
   return (

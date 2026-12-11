@@ -41,6 +41,12 @@ Administradores veem Reservas da equipe e podem filtrar por sala, ID de usuário
 
 Se uma gravação falhar por conexão ou timeout, consulte/atualize a lista antes de repetir: a operação pode ter sido concluída no servidor. Não há repetição automática. A disponibilidade é informativa e não garante a criação de uma reserva.
 
+## Tour de primeiro acesso
+
+Ao entrar pela primeira vez, um convite no canto da tela oferece um tour pelas funções principais (quatro etapas para usuários, cinco para administradores). Concluir, pular, apertar Escape ou escolher "Agora não" registra a escolha por usuário no `localStorage`. O menu do perfil tem a opção "Tour pelo sistema" para repetir. Decisão e limitações na ADR-028.
+
+Para rever o convite, apague no navegador (DevTools → Application → Local Storage) a chave `sala-livre:onboarding:v1:<id>`.
+
 ## Retomar o ambiente e testar
 
 Na raiz do projeto, com Docker Desktop iniciado e o `.env` existente preservado:
@@ -61,7 +67,7 @@ npm.cmd run test:smoke
 npm.cmd run build
 ```
 
-`test:unit` cobre duração, limites, horário passado e sobreposição com o `node:test`; requer Node 22.18 ou superior, que executa TypeScript diretamente.
+`test:unit` cobre duração, limites, horário passado, sobreposição, etapas do tour por papel e registro por usuário com o `node:test`; requer Node 22.18 ou superior, que executa TypeScript diretamente.
 
 O smoke test verifica páginas públicas, bloqueio de leituras sem sessão e proteção de origem. Se `TEST_EMAIL` e `TEST_PASSWORD` estiverem definidos no ambiente, também testa login, sessão, listagem real de salas/reservas e logout. Use uma conta de teste e não versione essas variáveis. O script não cria ou altera salas/reservas; não substitui os testes de negócio do backend nem a revisão no navegador.
 
@@ -87,6 +93,9 @@ Roteiro manual: cadastrar/entrar, selecionar sala/data, criar uma reserva futura
 - `components/reservation-form.tsx`: modal de criação de reserva.
 - `components/availability-timeline.tsx`: linha do tempo do dia no modal.
 - `components/ui/icon.tsx`: ícones compartilhados.
+- `lib/onboarding.ts`: etapas do tour e registro de quem já o viu.
+- `components/onboarding.tsx`: convite e execução do tour com o driver.js.
+- `app/agenda/onboarding.css`: aparência do convite e do popover.
 - `styles/tokens.css`: cores, espaçamentos, raios e sombras.
 - `app/agenda/reservation-dialog.css`: estilos do modal; as cores vêm de `styles/tokens.css`.
 - `lib/use-day-availability.ts`: consulta de disponibilidade de uma sala e data.

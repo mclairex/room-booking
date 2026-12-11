@@ -17,6 +17,7 @@ export type IconName =
   | "shield"
   | "close"
   | "door"
+  | "help"
   | "list"
   | "logout"
   | "mapPin"
@@ -125,6 +126,12 @@ export function Icon({ name }: { name: IconName }) {
           <path d="M13 3l5 2v16" />
           <path d="M3 21h18" />
           <circle cx="10" cy="12" r=".6" fill="currentColor" stroke="none" />
+        </>
+      )}
+      {name === "help" && (
+        <>
+          <circle cx="12" cy="12" r="9" />
+          <path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7m0 3.5h.01" />
         </>
       )}
       {name === "logout" && (

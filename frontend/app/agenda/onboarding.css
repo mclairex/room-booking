@@ -1,0 +1,109 @@
+/* Convite e popover do tour. O popover é do driver.js; aqui só ajustamos a
+   aparência com os tokens do projeto. */
+.tour-invite {
+    position: fixed;
+    right: var(--space-5);
+    bottom: var(--space-5);
+    z-index: 30;
+    width: min(300px, calc(100vw - 2 * var(--space-5)));
+    padding: var(--space-4);
+    box-shadow: var(--shadow-modal);
+}
+.tour-invite h2 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+}
+.tour-invite p {
+    margin: var(--space-1) 0 var(--space-3);
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+    line-height: 1.5;
+}
+.tour-invite div {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-2);
+}
+
+/* Contorno para o destaque aparecer também sobre a barra lateral escura. */
+.driver-active .driver-active-element {
+    outline: 2px solid var(--color-lime);
+    outline-offset: 4px;
+}
+
+.driver-popover.sala-tour {
+    --driver-popover-font-family: inherit;
+    width: max-content;
+    min-width: min(290px, calc(100vw - 24px));
+    max-width: min(320px, calc(100vw - 24px));
+    padding: var(--space-4);
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+    color: var(--color-text-strong);
+    box-shadow: var(--shadow-modal);
+}
+.sala-tour .driver-popover-progress-text {
+    display: block;
+    margin-bottom: var(--space-1);
+    color: var(--color-text-faint);
+    font-size: 0.75rem;
+}
+.sala-tour .driver-popover-title {
+    font-size: 1rem;
+    font-weight: 600;
+}
+.sala-tour .driver-popover-description {
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+}
+.sala-tour .driver-popover-footer {
+    gap: var(--space-3);
+}
+.sala-tour .driver-popover-close-btn {
+    position: static;
+    width: auto;
+    height: auto;
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+.sala-tour .driver-popover-close-btn:hover {
+    color: var(--color-text-strong);
+}
+.sala-tour .driver-popover-footer-btn {
+    min-height: var(--control-height-sm);
+    padding: 0 12px;
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-control);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    text-align: center;
+}
+.sala-tour .driver-popover-next-btn {
+    border-color: var(--color-forest);
+    background: var(--color-forest);
+    color: #fff;
+}
+.sala-tour .driver-popover-next-btn:hover,
+.sala-tour .driver-popover-next-btn:focus-visible {
+    background: var(--color-forest-dark);
+}
+/* Na primeira etapa não há para onde voltar. */
+.sala-tour .driver-popover-prev-btn.driver-popover-btn-disabled {
+    display: none;
+}
+/* O CSS da biblioteca remove o contorno de foco; devolvemos para o teclado. */
+.sala-tour button:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+}
+
+/* Em telas estreitas o calendário e o popover não cabem juntos: as células do
+   mês encolhem apenas enquanto o calendário está em destaque. */
+@media (max-width: 900px) {
+    .driver-active-element .calendar-day {
+        min-height: 44px;
+    }
+}

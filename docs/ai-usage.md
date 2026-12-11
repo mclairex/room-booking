@@ -527,6 +527,20 @@ As contribuições efetivas de cada ferramenta estão detalhadas no histórico a
 
 **Observações:** O ambiente da desenvolvedora, que já tem `JWT_SECRET_KEY` no `.env`, continua usando essa chave. A mudança só vale para o container dela depois de `docker compose up -d --build backend`.
 
+### 11/12/2026 — Tour de primeiro acesso
+
+**Ferramenta:** Claude Code.
+
+**Categoria:** Planejamento / Implementação / Testes / Documentação.
+
+**Objetivo:** Apresentar as funções principais ao usuário no primeiro acesso, com opção de repetir pelo menu do perfil.
+
+**Contribuição:** Comparação de bibliotecas e estratégias de persistência, plano aprovado pela desenvolvedora (que autorizou o uso do driver.js) e implementação conforme a ADR-028. O texto pedido para o painel de controle citava credenciais, que o painel não gerencia, e foi corrigido.
+
+**Arquivos afetados:** `frontend/lib/onboarding.ts`, `frontend/components/onboarding.tsx`, `frontend/app/agenda/onboarding.css`, `frontend/scripts/onboarding-test.mjs`, `frontend/components/workspace.tsx`, `frontend/components/ui/icon.tsx`, `frontend/app/agenda/page.tsx`, `frontend/package.json`, `frontend/package-lock.json`, READMEs e `docs/decisions.md`.
+
+**Validação:** `npm run test:unit` (11 testes), checagem de tipos e `npm run build` passaram. O fluxo foi automatizado no Edge, com uma API falsa, nos perfis `user` e `admin`, sem salas, com movimento reduzido e nas larguras de 390, 820 e 1366 px. O `npm run lint` mantém os erros anteriores e nenhum novo. Não houve teste com o backend real nem com leitor de tela.
+
 ## 5. Modelo de registro
 
 ### DD/MM/AAAA — Título da atividade
