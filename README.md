@@ -308,13 +308,17 @@ Frontend, dentro de `frontend/`: `npm run test:unit` (Node 22.18+), `npm run tes
 
 ## Uso de inteligência artificial
 
-O registro por atividade, com arquivos afetados e validações, está em [docs/ai-usage.md](docs/ai-usage.md). Resumo:
+Durante o desenvolvimento, foram utilizadas ferramentas de inteligência artificial como apoio ao planejamento, estudo, implementação, revisão de código e documentação.
 
-- **ChatGPT**: planejamento inicial, organização dos requisitos, estudo de conceitos e primeira versão da documentação; também, segundo relato da desenvolvedora, discussão da modelagem, das constraints e das alternativas de concorrência.
-- **Codex**: a maior parte da implementação do backend, com testes: Alembic e correções do schema, salas, criação de reservas com a estratégia de concorrência, listagem, cancelamento, disponibilidade e revisão de segurança e execução. Também a primeira versão do frontend (autenticação, calendário, fluxo de reservas), formatação e resolução de conflitos de merge.
-- **Claude Code**: refatoração e redesign do frontend (modais, telas, painel de usuários, tour de primeiro acesso), revisão de conformidade com o desafio, `docker compose up` sem `.env` e documentação, incluindo esta revisão final do README e os diagramas.
+- **ChatGPT:** planejamento do projeto, interpretação dos requisitos, estudo de conceitos técnicos, discussão da modelagem de dados, estratégias de concorrência e orientação durante o processo de hospedagem e diagnóstico de problemas de integração em produção.
 
-A responsabilidade pelas decisões e pela entrega é da desenvolvedora. O uso de IA na configuração da hospedagem não está registrado e depende de confirmação.
+- **Codex:** auxílio substancial na implementação do backend e dos testes automatizados, incluindo migrations, gerenciamento de salas, regras de reserva, tratamento de concorrência, disponibilidade e segurança. Também participou da implementação inicial do frontend e da resolução de conflitos de merge.
+
+- **Claude Code:** refatoração e aprimoramento da interface, implementação de funcionalidades complementares do frontend, revisão de conformidade com os requisitos, configuração do ambiente Docker e revisão da documentação técnica.
+
+O detalhamento das atividades, dos arquivos afetados e das validações realizadas está disponível em [docs/ai-usage.md](docs/ai-usage.md).
+
+A responsabilidade pelas decisões técnicas e pela entrega final do projeto é da desenvolvedora.
 
 ## Documentação complementar
 
