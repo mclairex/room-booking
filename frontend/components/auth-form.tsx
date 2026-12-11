@@ -11,7 +11,6 @@ type Field = "name" | "email" | "password";
 function MeetingRoom() {
   return (
     <div className="room-illustration" aria-hidden="true">
-      <div className="illustration-label">UM LUGAR PARA CONECTAR</div>
       <svg className="room-drawing" viewBox="0 0 540 310" fill="none">
         <defs>
           <pattern
@@ -101,16 +100,6 @@ function MeetingRoom() {
           strokeDasharray="5 5"
         />
       </svg>
-      <div className="meeting-note">
-        <span className="meeting-note-icon">
-          <Icon name="check" />
-        </span>
-        <div>
-          <strong>Seu próximo encontro.</strong>
-          <span>No lugar certo.</span>
-        </div>
-        <span className="note-spark">✳</span>
-      </div>
     </div>
   );
 }
@@ -216,16 +205,11 @@ export function AuthForm({ mode = "login" }: { mode?: Mode }) {
             </span>
           </div>
           <div className="brand-story">
-            <p className="eyebrow">MAIS CONEXÃO. MENOS COMPLICAÇÃO.</p>
             <h1 id="brand-heading">
               Boas ideias
               <br />
               precisam de <span>espaço.</span>
             </h1>
-            <p className="brand-description">
-              Encontre a sala certa, reúna sua equipe
-              <br />e deixe as boas ideias acontecerem.
-            </p>
             <MeetingRoom />
           </div>
           <div className="brand-benefits">
@@ -242,9 +226,8 @@ export function AuthForm({ mode = "login" }: { mode?: Mode }) {
         <section className="auth-panel" aria-labelledby="form-heading">
           <div className="auth-panel-top">
             <span className="auth-tag">
-              {register ? "CRIE SUA CONTA" : "SEU PRÓXIMO ENCONTRO COMEÇA AQUI"}
+              {register ? "CRIE SUA CONTA" : ""}
             </span>
-            <span className="workspace-label">Sala Livre</span>
           </div>
           <div className="form-area">
             <div className="form-content">
@@ -278,8 +261,8 @@ export function AuthForm({ mode = "login" }: { mode?: Mode }) {
                 <>
                   <p className="form-description">
                     {register
-                      ? "Crie sua conta e abra espaço para novos encontros."
-                      : "Entre na sua conta para organizar seus próximos encontros."}
+                      ? ""
+                      : ""}
                   </p>
                   <form
                     className="auth-form"
@@ -409,20 +392,8 @@ export function AuthForm({ mode = "login" }: { mode?: Mode }) {
                 </>
               )}
               <div className="form-divider" />
-              <div className="account-note">
-                <Icon name="check" />
-                <p>
-                  Menos tempo organizando.
-                  <br />
-                  <strong>Mais tempo fazendo acontecer.</strong>
-                </p>
-              </div>
             </div>
           </div>
-          <footer className="auth-footer">
-            <span>Sala Livre</span>
-            <span>Espaço para boas ideias.</span>
-          </footer>
         </section>
       </div>
     </main>
