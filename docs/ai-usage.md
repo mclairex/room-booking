@@ -541,6 +541,22 @@ As contribuições efetivas de cada ferramenta estão detalhadas no histórico a
 
 **Validação:** `npm run test:unit` (11 testes), checagem de tipos e `npm run build` passaram. O fluxo foi automatizado no Edge, com uma API falsa, nos perfis `user` e `admin`, sem salas, com movimento reduzido e nas larguras de 390, 820 e 1366 px. O `npm run lint` mantém os erros anteriores e nenhum novo. Não houve teste com o backend real nem com leitor de tela.
 
+### 11/12/2026 — Revisão final da documentação e diagramas
+
+**Ferramenta:** Claude Code.
+
+**Categoria:** Revisão / Testes / Documentação.
+
+**Objetivo:** Transformar o README em uma apresentação objetiva para a entrega, sem perder nenhum item obrigatório do desafio, registrar o deploy público e criar diagramas técnicos.
+
+**Contribuição:** Análise do código, das migrations, dos testes, do Compose e da documentação existente antes da reescrita. O README foi reorganizado: o número de linhas ficou igual (330 → 331), mas o texto caiu de 4.963 para 3.231 palavras (−35%), com parágrafos curtos e tabelas no lugar de blocos longos. A reorganização cobre links de produção, limitações dos planos gratuitos, funcionalidades, stack com versões conferidas, execução local, decisões, R1, mapeamento de R1–R7 para os testes, decisões sobre ambiguidades, trade-offs, bônus e uso de IA. Os detalhes por endpoint saíram do README, pois já estão no Swagger e nas ADRs. Criados `docs/diagrams/architecture.md` e `docs/diagrams/reservation-sequence.md`. O DER já existente em `docs/database.md` foi mantido, com a legenda atualizada e as restrições que o Mermaid não representa. Adicionada a ADR-029 (planos gratuitos) e atualizadas as referências ao deploy em `docs/architecture.md`, `docs/decisions.md` e `docs/tasks.md`. A orientação recebida citava o Codex para esta revisão, mas ela foi feita pelo Claude Code.
+
+**Arquivos afetados:** `README.md`, `docs/diagrams/architecture.md` (novo), `docs/diagrams/reservation-sequence.md` (novo), `docs/database.md`, `docs/decisions.md`, `docs/architecture.md`, `docs/tasks.md`, `docs/ai-usage.md`.
+
+**Validação:** Suíte do backend em container avulso contra o PostgreSQL local do Compose, com schemas temporários: 402 testes aprovados. O comando de teste documentado no README foi executado nos arquivos de concorrência e banco (18 aprovados). Frontend: `npm run test:unit` com 11 aprovados; `npm run lint` com 7 erros e 1 aviso preexistentes. Os três endereços de produção responderam 200; a primeira chamada à API levou cerca de 44 s. Nenhum código, configuração ou teste foi alterado.
+
+**Observações:** O uso de IA na configuração da hospedagem não estava registrado e depende de confirmação da desenvolvedora. A renderização dos diagramas Mermaid no GitHub não foi verificada.
+
 ## 5. Modelo de registro
 
 ### DD/MM/AAAA — Título da atividade

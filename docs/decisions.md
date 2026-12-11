@@ -748,9 +748,30 @@ A biblioteca tem licença MIT, não tem dependências e não depende da versão 
 - Em telas de até 900 px, as células do mês encolhem enquanto o calendário está destacado, para o popover não cobri-lo.
 - Omitir a etapa do painel de controle é só apresentação: quem protege o painel continua sendo o backend.
 
+## ADR-029 — Publicação em planos gratuitos (Vercel, Render e Neon)
+
+### Contexto
+
+O desafio lista o deploy público como bônus opcional. A aplicação precisava ficar acessível aos avaliadores sem custo de hospedagem.
+
+### Decisão
+
+Frontend Next.js na Vercel, backend FastAPI no Render e PostgreSQL no Neon, todos em planos gratuitos. O frontend chama o backend pelo servidor, com `API_BASE_URL`; nenhuma credencial ou configuração de produção é versionada no repositório.
+
+### Justificativa
+
+O motivo registrado é publicar o projeto sem custo de hospedagem. A divisão segue a estrutura do monorepo: cada plataforma recebe uma das partes já existentes (frontend, backend e banco), sem mudanças no código da aplicação. O banco de produção precisa aceitar a extensão `btree_gist`, exigida pela migration `0003` da R1.
+
+### Trade-offs
+
+- O serviço gratuito do Render é suspenso após cerca de 15 minutos sem uso. A primeira requisição seguinte espera a reinicialização (cold start), que levou cerca de 44 segundos em uma medição de 11/12/2026.
+- O proxy do frontend encerra chamadas ao backend após 8 segundos e responde 503. Durante o cold start, a aplicação pode exibir esse erro até a API voltar.
+- Não há garantia de disponibilidade nem monitoramento.
+- As configurações das plataformas (variáveis, comandos de build e start) ficam fora do repositório.
+
 ## Decisões pendentes
 
-Nenhuma decisão obrigatória do backend permanece pendente nesta revisão. Deploy público, observabilidade, CI, seed e frontend continuam opcionais. Ajustes de limites sob carga e coordenação de migrations para múltiplas réplicas dependem de um cenário de operação além desta entrega local.
+Nenhuma decisão obrigatória do backend permanece pendente nesta revisão. Observabilidade, CI e seed continuam opcionais e não implementados; deploy público e frontend foram entregues como bônus. Ajustes de limites sob carga e coordenação de migrations para múltiplas réplicas dependem de um cenário de operação além desta entrega local.
 
 ## Modelo para novas decisões
 

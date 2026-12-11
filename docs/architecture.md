@@ -227,7 +227,11 @@ O desenvolvimento deverá priorizar:
 
 Não deverão ser introduzidas abstrações, dependências ou padrões arquiteturais sem justificativa técnica.
 
-## 10. Documentação
+## 10. Implantação
+
+Em produção, o frontend roda na Vercel, o backend no Render e o banco no Neon, todos em planos gratuitos (ADR-029). Localmente, o Compose sobe somente PostgreSQL e backend; o frontend roda com `npm run dev`. Diagramas: [arquitetura](diagrams/architecture.md), [sequência da criação de reserva](diagrams/reservation-sequence.md) e [entidade-relacionamento](database.md#3-diagrama-entidade-relacionamento).
+
+## 11. Documentação
 
 Este documento deverá permanecer consistente com a arquitetura efetivamente implementada.
 

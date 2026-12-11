@@ -193,7 +193,7 @@ Prioridade: P2/P3
 - [ ] Implementar rate limiting no login.
 - [ ] Avaliar necessidade de cache de disponibilidade.
 - [ ] Configurar pipeline de integração contínua.
-- [ ] Avaliar possibilidade de deploy público.
+- [x] Publicar a aplicação (Vercel, Render e Neon).
 - [x] Inicializar a aplicação frontend.
 - [x] Implementar telas de login e cadastro com o design aprovado, conectadas à API, com sessão e logout.
 - [x] Estender o mockup para agenda com calendário, salas e minhas reservas, mantendo dados demonstrativos explícitos.
@@ -202,9 +202,9 @@ Prioridade: P2/P3
 - [x] Integrar autenticação, salas, disponibilidade e operações de reservas do frontend ao backend.
 - [x] Disponibilizar filtros administrativos de reservas no frontend.
 - [x] Documentar retomada do ambiente e adicionar smoke test HTTP do frontend.
-- [ ] Implementar interface administrativa de cadastro, edição e desativação de salas (API disponível no Swagger).
+- [x] Implementar interface administrativa de cadastro, edição e desativação de salas.
 - [ ] Revisar usabilidade e executar o roteiro manual completo no navegador.
-- [ ] Elaborar diagramas técnicos.
+- [x] Elaborar diagramas técnicos (`docs/diagrams/` e DER em `docs/database.md`).
 
 ### Fase 09 — Documentação e entrega
 

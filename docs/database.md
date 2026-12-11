@@ -73,7 +73,17 @@ erDiagram
     }
 ```
 
-O diagrama apresenta a modelagem pretendida. Os detalhes de tamanho, obrigatoriedade e valores padrão estão no dicionário de dados.
+O diagrama corresponde aos models SQLAlchemy e ao schema resultante da revisão `0003` (head). Os detalhes de tamanho, obrigatoriedade e valores padrão estão no dicionário de dados.
+
+Restrições que a sintaxe `erDiagram` não representa (detalhes na seção 6):
+
+- `ex_reservations_no_overlap`: exclusion constraint GiST que impede duas reservas `active` da mesma sala com intervalos `[start_at, end_at)` sobrepostos (R1). Requer a extensão `btree_gist`.
+- `ck_reservations_end_after_start` e `ck_reservations_duration`: fim posterior ao início e duração entre 30 minutos e 4 horas (R3).
+- `ck_reservations_status` e `ck_users_role`: domínios `active`/`cancelled` e `user`/`admin`.
+- `ck_reservations_cancellation`: `cancelled_at` e `cancelled_by` são nulos em reservas ativas e obrigatórios em canceladas.
+- `ck_rooms_capacity_positive`: capacidade maior que zero.
+- Índices: `ix_reservations_room_period` (`room_id`, `start_at`, `end_at`) e `ix_reservations_user_future` (`user_id`, `start_at`, parcial em `status = 'active'`).
+- As chaves estrangeiras não usam `ON DELETE CASCADE`; a API não exclui usuários, salas nem reservas.
 
 ## 4. Dicionário de dados
 
