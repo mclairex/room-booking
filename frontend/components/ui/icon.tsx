@@ -7,9 +7,13 @@ export type IconName =
   | "calendar"
   | "room"
   | "alert"
+  | "calendarCheck"
   | "calendarPlus"
+  | "calendarX"
   | "chevronDown"
+  | "chevronLeft"
   | "clock"
+  | "sidebar"
   | "close"
   | "door"
   | "list"
@@ -19,7 +23,8 @@ export type IconName =
   | "refresh"
   | "stopwatch"
   | "unavailable"
-  | "users";
+  | "users"
+  | "warning";
 
 export function Icon({ name }: { name: IconName }) {
   return (
@@ -81,6 +86,20 @@ export function Icon({ name }: { name: IconName }) {
           <path d="M7 3v4m10-4v4M3 11h18m-9 2.5v5M9.5 16h5" />
         </>
       )}
+      {name === "calendarCheck" && (
+        <>
+          <rect x="3" y="5" width="18" height="16" rx="3" />
+          <path d="M7 3v4m10-4v4M3 11h18" />
+          <path d="m8.5 16 2.5 2.5 5-5" />
+        </>
+      )}
+      {name === "calendarX" && (
+        <>
+          <rect x="3" y="5" width="18" height="16" rx="3" />
+          <path d="M7 3v4m10-4v4M3 11h18" />
+          <path d="m9.5 15.5 5 5m0-5-5 5" />
+        </>
+      )}
       {name === "clock" && (
         <>
           <circle cx="12" cy="12" r="9" />
@@ -88,6 +107,13 @@ export function Icon({ name }: { name: IconName }) {
         </>
       )}
       {name === "chevronDown" && <path d="m6 9 6 6 6-6" />}
+      {name === "chevronLeft" && <path d="m15 6-6 6 6 6" />}
+      {name === "sidebar" && (
+        <>
+          <rect x="3" y="4" width="18" height="16" rx="3" />
+          <path d="M9 4v16" />
+        </>
+      )}
       {name === "close" && <path d="m6 6 12 12M18 6 6 18" />}
       {name === "door" && (
         <>
@@ -129,6 +155,12 @@ export function Icon({ name }: { name: IconName }) {
         <>
           <circle cx="9" cy="8" r="3.5" />
           <path d="M3 20c0-3.5 2.5-6 6-6s6 2.5 6 6m1-15.5a3.5 3.5 0 0 1 0 7m2 3c2 1 3 3 3 5.5" />
+        </>
+      )}
+      {name === "warning" && (
+        <>
+          <path d="M10.3 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.7 3.86a2 2 0 0 0-3.4 0Z" />
+          <path d="M12 9v4m0 3h.01" />
         </>
       )}
     </svg>

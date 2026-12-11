@@ -110,15 +110,15 @@ export function ReservationList({
                         </select>
                     </label>
                     <label>
-                        ID do usuário
-                        <input
-                            className="control"
-                            name="user_id"
-                            type="number"
-                            min="1"
-                            max="2147483647"
-                            placeholder="Todos"
-                        />
+                        Usuário
+                        <select name="user_id" className="control">
+                            <option value="">Todos os usuários</option>
+                            {users.map((item) => (
+                                <option value={item.id} key={item.id}>
+                                    {item.name}
+                                </option>
+                            ))}
+                        </select>
                     </label>
                     <label>
                         De

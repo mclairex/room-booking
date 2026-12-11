@@ -342,25 +342,70 @@ export function DeactivateRoomDialog({
   return (
     <dialog
       ref={dialog}
-      className="reservation-dialog"
+      className="reservation-dialog booking-dialog"
       aria-labelledby="deactivate-room-title"
+      aria-describedby="deactivate-room-description"
       onCancel={(event) => {
         if (busy) event.preventDefault();
         else onClose();
       }}
     >
-      <h2 id="deactivate-room-title">Desativar {room.name}?</h2>
-      <p>
-        A sala deixa de aceitar novas reservas. As reservas já existentes são
-        preservadas e continuam visíveis no histórico.
-      </p>
-      <p>Esta ação não pode ser desfeita pela interface.</p>
-      {error && (
-        <p className="auth-error" role="alert">
-          {error}
-        </p>
-      )}
-      <div className="cancel-dialog-actions">
+      <header className="booking-header">
+        <span className="booking-header-icon booking-header-icon-danger">
+          <Icon name="warning" />
+        </span>
+        <div>
+          <h2 id="deactivate-room-title">Desativar {room.name}?</h2>
+          <p id="deactivate-room-description">
+            Esta sala deixará de estar disponível para novas reservas.
+          </p>
+        </div>
+        <button
+          type="button"
+          className="booking-close"
+          aria-label="Fechar"
+          disabled={busy}
+          onClick={onClose}
+        >
+          <Icon name="close" />
+        </button>
+      </header>
+      <div className="booking-body">
+        <div className="deactivate-info">
+          <h3>O que acontece após a desativação?</h3>
+          <ul>
+            <li>
+              <Icon name="calendarX" />
+              Novas reservas não serão permitidas.
+            </li>
+            <li className="is-positive">
+              <Icon name="calendarCheck" />
+              As reservas existentes continuarão válidas.
+            </li>
+            <li>
+              <Icon name="clock" />
+              O histórico será preservado.
+            </li>
+          </ul>
+        </div>
+        <div className="booking-alert booking-alert-warning" role="alert">
+          <Icon name="alert" />
+          <div>
+            <strong>Atenção</strong>
+            <p>Esta ação não poderá ser desfeita pela interface.</p>
+          </div>
+        </div>
+        {error && (
+          <div className="booking-alert" role="alert">
+            <Icon name="alert" />
+            <div>
+              <strong>Não foi possível desativar a sala</strong>
+              <p>{error}</p>
+            </div>
+          </div>
+        )}
+      </div>
+      <footer className="booking-footer">
         <button
           type="button"
           className="outline-button"
@@ -371,13 +416,19 @@ export function DeactivateRoomDialog({
         </button>
         <button
           type="button"
-          className="primary-button"
+          className="primary-button danger-button"
           disabled={busy}
+          data-loading={busy || undefined}
           onClick={deactivate}
         >
-          {busy ? "Desativando…" : "Confirmar desativação"}
+          {busy ? (
+            <span className="spinner" aria-hidden="true" />
+          ) : (
+            <Icon name="unavailable" />
+          )}
+          {busy ? "Desativando…" : "Desativar sala"}
         </button>
-      </div>
+      </footer>
     </dialog>
   );
 }
