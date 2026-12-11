@@ -21,7 +21,6 @@ O projeto é um sistema de reserva de salas de reunião organizado como um monor
 - docs/requirements.md
 - docs/architecture.md
 - docs/decisions.md
-- docs/tasks.md
 
 ## Diretrizes de desenvolvimento
 

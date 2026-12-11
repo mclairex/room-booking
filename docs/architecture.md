@@ -67,8 +67,9 @@ sala-livre/
 │   ├── requirements.md
 │   ├── architecture.md
 │   ├── decisions.md
+│   ├── database.md
 │   ├── ai-usage.md
-│   └── tasks.md
+│   └── diagrams/
 ├── AGENTS.md
 ├── CLAUDE.md
 ├── .env.example

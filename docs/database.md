@@ -458,5 +458,4 @@ A aprovação da modelagem não representa aprovação automática de detalhes t
 - [Requisitos do sistema](requirements.md)
 - [Arquitetura de software](architecture.md)
 - [Decisões técnicas](decisions.md)
-- [Backlog de desenvolvimento](tasks.md)
 - [Registro de utilização de IA](ai-usage.md)
