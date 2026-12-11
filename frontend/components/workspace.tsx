@@ -22,6 +22,7 @@ import { ApiError, apiGet } from "@/lib/api-client";
 import { ReservationForm } from "@/components/reservation-form";
 import { ReservationList } from "@/components/reservation-list";
 import { DeactivateRoomDialog, RoomForm } from "@/components/room-admin";
+import { AdminPanel } from "@/components/admin-panel";
 import { Icon } from "@/components/ui/icon";
 import { DayBar } from "@/components/day-bar";
 import { RoomList } from "@/components/room-list";
@@ -59,9 +60,9 @@ export function Workspace({ user }: { user: User }) {
 
 function RoomWorkspace({ user, today }: { user: User; today: Date }) {
     const router = useRouter();
-    const [section, setSection] = useState<"agenda" | "rooms" | "reservations">(
-        "agenda",
-    );
+    const [section, setSection] = useState<
+        "agenda" | "rooms" | "reservations" | "admin"
+    >("agenda");
     const [reservationOpen, setReservationOpen] = useState(false);
     const [notice, setNotice] = useState("");
     const [roomEditor, setRoomEditor] = useState<Room | "new" | null>(null);
@@ -116,9 +117,11 @@ function RoomWorkspace({ user, today }: { user: User; today: Date }) {
             ? "Agenda"
             : section === "rooms"
                 ? "Salas"
-                : isAdmin
-                    ? "Reservas"
-                    : "Minhas reservas";
+                : section === "admin"
+                    ? "Painel de Controle"
+                    : isAdmin
+                        ? "Reservas"
+                        : "Minhas reservas";
 
     useEffect(() => {
         const controller = new AbortController();
@@ -275,6 +278,7 @@ function RoomWorkspace({ user, today }: { user: User; today: Date }) {
                     </span>
                 </Link>
                 <nav aria-label="Navegação principal">
+                    <span className="nav-section-label nav-label">Principal</span>
                     {(
                         [
                             ["agenda", "calendar", "Agenda"],
@@ -297,6 +301,22 @@ function RoomWorkspace({ user, today }: { user: User; today: Date }) {
                             <span className="nav-label">{label}</span>
                         </button>
                     ))}
+                    {isAdmin && (
+                        <>
+                            <span className="nav-section-label nav-label">
+                                Administração
+                            </span>
+                            <button
+                                type="button"
+                                aria-current={section === "admin" ? "page" : undefined}
+                                title={sidebarCollapsed ? "Painel de Controle" : undefined}
+                                onClick={() => setSection("admin")}
+                            >
+                                <Icon name="lock" />
+                                <span className="nav-label">Painel de Controle</span>
+                            </button>
+                        </>
+                    )}
                 </nav>
             </aside>
             <main className="workspace-main">
@@ -320,32 +340,36 @@ function RoomWorkspace({ user, today }: { user: User; today: Date }) {
                 <header className="workspace-heading">
                     <h1>{title}</h1>
                     <div className="workspace-header-actions">
-                        <button
-                            type="button"
-                            className="btn btn-outline btn-icon"
-                            aria-label="Atualizar dados"
-                            title="Atualizar dados"
-                            onClick={refresh}
-                            disabled={roomsLoading}
-                        >
-                            <Icon name="refresh" />
-                        </button>
-                        <button
-                            type="button"
-                            className={`btn ${section === "rooms" && isAdmin ? "btn-outline" : "btn-primary"}`}
-                            disabled={
-                                roomsLoading ||
-                                !!roomsError ||
-                                !rooms.some((room) => room.is_active)
-                            }
-                            onClick={() => {
-                                setNotice("");
-                                setReservationOpen(true);
-                            }}
-                        >
-                            <Icon name="calendarPlus" />
-                            Nova reserva
-                        </button>
+                        {section !== "admin" && (
+                            <button
+                                type="button"
+                                className="btn btn-outline btn-icon"
+                                aria-label="Atualizar dados"
+                                title="Atualizar dados"
+                                onClick={refresh}
+                                disabled={roomsLoading}
+                            >
+                                <Icon name="refresh" />
+                            </button>
+                        )}
+                        {section !== "admin" && (
+                            <button
+                                type="button"
+                                className={`btn ${section === "rooms" && isAdmin ? "btn-outline" : "btn-primary"}`}
+                                disabled={
+                                    roomsLoading ||
+                                    !!roomsError ||
+                                    !rooms.some((room) => room.is_active)
+                                }
+                                onClick={() => {
+                                    setNotice("");
+                                    setReservationOpen(true);
+                                }}
+                            >
+                                <Icon name="calendarPlus" />
+                                Nova reserva
+                            </button>
+                        )}
                         {section === "rooms" && isAdmin && (
                             <button
                                 type="button"
@@ -367,7 +391,9 @@ function RoomWorkspace({ user, today }: { user: User; today: Date }) {
                         {notice}
                     </p>
                 )}
-                {section === "reservations" ? (
+                {section === "admin" ? (
+                    <AdminPanel currentUserId={user.id} />
+                ) : section === "reservations" ? (
                     <ReservationList
                         user={user}
                         rooms={rooms}
