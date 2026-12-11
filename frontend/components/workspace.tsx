@@ -78,6 +78,19 @@ function RoomWorkspace({ user, today }: { user: User; today: Date }) {
     const [nowTs, setNowTs] = useState(() => Date.now());
     const [loggingOut, setLoggingOut] = useState(false);
     const [logoutError, setLogoutError] = useState("");
+    const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
+    useEffect(() => {
+        setSidebarCollapsed(localStorage.getItem("sidebar-collapsed") === "1");
+    }, []);
+
+    function toggleSidebar() {
+        setSidebarCollapsed((value) => {
+            const next = !value;
+            localStorage.setItem("sidebar-collapsed", next ? "1" : "0");
+            return next;
+        });
+    }
     const room = rooms.find((item) => String(item.id) === roomId);
     const days = calendarDays(cursor, view);
     const selectedKey = dateKey(selected);
@@ -243,7 +256,7 @@ function RoomWorkspace({ user, today }: { user: User; today: Date }) {
     }
 
     return (
-        <div className="workspace">
+        <div className={`workspace ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
             <aside className="workspace-sidebar">
                 <Link
                     href="/agenda"
@@ -256,7 +269,7 @@ function RoomWorkspace({ user, today }: { user: User; today: Date }) {
                         <span />
                         <span />
                     </span>
-                    <span>
+                    <span className="nav-label">
                         sala<span className="brand-light">livre</span>
                         <span className="brand-period">.</span>
                     </span>
@@ -277,16 +290,26 @@ function RoomWorkspace({ user, today }: { user: User; today: Date }) {
                             key={id}
                             type="button"
                             aria-current={section === id ? "page" : undefined}
+                            title={sidebarCollapsed ? label : undefined}
                             onClick={() => setSection(id)}
                         >
                             <Icon name={icon} />
-                            {label}
+                            <span className="nav-label">{label}</span>
                         </button>
                     ))}
                 </nav>
             </aside>
             <main className="workspace-main">
                 <div className="workspace-topline">
+                    <button
+                        type="button"
+                        className="btn btn-outline btn-icon sidebar-toggle"
+                        aria-label={sidebarCollapsed ? "Expandir menu" : "Recolher menu"}
+                        title={sidebarCollapsed ? "Expandir menu" : "Recolher menu"}
+                        onClick={toggleSidebar}
+                    >
+                        <Icon name="sidebar" />
+                    </button>
                     <AccountMenu
                         user={user}
                         loggingOut={loggingOut}

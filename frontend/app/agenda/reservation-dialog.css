@@ -1,12 +1,8 @@
-/* New reservation modal. Base dialog and field styles live in workspace.css;
-   colors come from styles/tokens.css. */
 .booking-dialog {
-  /* The Tailwind reset removes the native centering margin of <dialog>. */
   margin: auto;
   max-width: 520px;
   padding: 0;
   border-radius: 16px;
-  /* Keeps focused fields from hiding behind the sticky footer. */
   scroll-padding-bottom: 90px;
 }
 .booking-header {
@@ -25,6 +21,10 @@
   border-radius: 10px;
   background: var(--color-status-free-bg);
   color: var(--color-status-free);
+}
+.booking-header-icon-danger {
+  background: var(--color-status-error-bg);
+  color: var(--color-status-error);
 }
 .booking-header > div {
   flex: 1;
@@ -207,6 +207,56 @@
 .booking-alert strong {
   display: block;
   font-weight: 650;
+}
+.booking-alert-warning {
+  border: 1px solid var(--color-status-warning-bg);
+  background: var(--color-status-warning-bg);
+  color: var(--color-status-warning);
+}
+.deactivate-info {
+  display: grid;
+  gap: 10px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-subtle);
+  padding: 13px 15px;
+}
+.deactivate-info h3 {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 650;
+  color: var(--foreground);
+}
+.deactivate-info ul {
+  list-style: none;
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+}
+.deactivate-info li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--color-text-muted);
+}
+.booking-dialog .deactivate-info svg {
+  width: 17px;
+  height: 17px;
+  margin-top: 1px;
+  flex-shrink: 0;
+  color: var(--color-text-faint);
+}
+.booking-dialog .deactivate-info li.is-positive svg {
+  color: var(--color-status-free);
+}
+.primary-button.danger-button {
+  background: var(--color-status-error);
+  border-color: var(--color-status-error);
+}
+.primary-button.danger-button:hover {
+  background: #8f1e18;
 }
 .timeline-heading {
   display: flex;
