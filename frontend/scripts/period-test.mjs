@@ -1,7 +1,11 @@
 // Pure functions behind the reservation modal. Node strips the TypeScript types.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { occupiedIntervals, overlaps } from "../lib/availability.ts";
+import {
+  occupiedIntervals,
+  overlaps,
+  statusAt,
+} from "../lib/availability.ts";
 import { checkPeriod, formatDuration } from "../lib/reservations.ts";
 
 const day = "2030-01-02";
@@ -66,4 +70,24 @@ test("conflito considera sobreposição e permite intervalos adjacentes", () => 
   assert.equal(conflicts("09:30", "10:30"), true);
   assert.equal(conflicts("10:15", "10:45"), true);
   assert.equal(conflicts("09:00", "12:00"), true);
+});
+
+test("fora do expediente a sala está fechada, não ocupada", () => {
+  const data = {
+    room_id: 1,
+    date: day,
+    timezone: "America/Fortaleza",
+    is_active: true,
+    // Ocupado apenas das 10:00 às 11:00 locais.
+    free_intervals: [
+      { start_at: `${day}T10:00:00Z`, end_at: `${day}T13:00:00Z` },
+      { start_at: `${day}T14:00:00Z`, end_at: `${day}T23:00:00Z` },
+    ],
+  };
+  const at = (time) => statusAt(data, Date.parse(`${day}T${time}:00-03:00`));
+  assert.equal(at("06:59").kind, "closed");
+  assert.equal(at("20:00").kind, "closed");
+  assert.deepEqual(at("07:00"), { kind: "free", until: `${day}T13:00:00Z` });
+  assert.deepEqual(at("10:00"), { kind: "busy", freeAt: `${day}T14:00:00Z` });
+  assert.equal(at("11:00").kind, "free");
 });

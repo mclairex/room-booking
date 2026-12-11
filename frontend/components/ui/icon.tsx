@@ -12,9 +12,11 @@ export type IconName =
   | "clock"
   | "close"
   | "door"
+  | "list"
   | "logout"
   | "mapPin"
   | "plus"
+  | "refresh"
   | "stopwatch"
   | "unavailable"
   | "users";
@@ -102,6 +104,8 @@ export function Icon({ name }: { name: IconName }) {
           <path d="M21 12H9" />
         </>
       )}
+      {name === "list" && <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />}
+      {name === "refresh" && <path d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7" />}
       {name === "mapPin" && (
         <>
           <path d="M12 21s7-6.5 7-12a7 7 0 1 0-14 0c0 5.5 7 12 7 12Z" />

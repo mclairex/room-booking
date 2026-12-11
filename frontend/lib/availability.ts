@@ -51,6 +51,24 @@ export function occupiedIntervals(day: Availability): Interval[] {
   return result;
 }
 
+export type NowStatus =
+  | { kind: "free"; until: string }
+  | { kind: "busy"; freeAt?: string }
+  | { kind: "closed" };
+
+// Outside 07:00–20:00 the room is closed, which is not the same as occupied.
+export function statusAt(day: Availability, now: number): NowStatus {
+  const opening = Date.parse(`${day.date}T07:00:00-03:00`);
+  const closing = Date.parse(`${day.date}T20:00:00-03:00`);
+  if (now < opening || now >= closing) return { kind: "closed" };
+  const next = [...day.free_intervals]
+    .sort((a, b) => Date.parse(a.start_at) - Date.parse(b.start_at))
+    .find((interval) => Date.parse(interval.end_at) > now);
+  if (next && Date.parse(next.start_at) <= now)
+    return { kind: "free", until: next.end_at };
+  return { kind: "busy", freeAt: next?.start_at };
+}
+
 // Half-open intervals: back-to-back reservations do not conflict.
 export function overlaps(
   intervals: Interval[],

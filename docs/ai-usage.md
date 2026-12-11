@@ -463,6 +463,22 @@ A inclusão de uma ferramenta nesta seção não significa que ela já tenha sid
 
 **Observações:** Por decisão da desenvolvedora, o item "Meu perfil" foi omitido do menu de conta por não existir ainda uma tela de perfil no projeto. Não houve verificação visual no navegador nesta sessão.
 
+### 10/12/2026 — Redesign geral das telas
+
+**Ferramenta:** Claude (Anthropic).
+
+**Categoria:** Planejamento / Implementação / Revisão / Documentação.
+
+**Objetivo:** Modernizar a interface, reduzir o predomínio do verde e dar significado às cores, preservando funcionalidades, regras de negócio, estrutura dos modais e menu de conta.
+
+**Contribuição:** Proposta visual e plano aprovados pela desenvolvedora antes da implementação, com a barra lateral mantida em verde. Atualizados os tokens; criados `styles/components.css`, `DayBar`, `RoomList` e `UpcomingReservations`; redesenhadas Agenda, Salas, Reservas, login e cadastro; adicionada a função `statusAt` com teste unitário (ADR-027).
+
+**Arquivos afetados:** `frontend/styles/tokens.css`, `frontend/styles/components.css`, `frontend/app/globals.css`, `frontend/app/agenda/workspace.css`, `frontend/components/workspace.tsx`, `frontend/components/reservation-list.tsx`, `frontend/components/auth-form.tsx`, `frontend/components/room-list.tsx`, `frontend/components/upcoming-reservations.tsx`, `frontend/components/day-bar.tsx`, `frontend/components/ui/icon.tsx`, `frontend/lib/availability.ts`, `frontend/scripts/period-test.mjs`, `frontend/README.md`, `docs/decisions.md`, `docs/ai-usage.md`.
+
+**Validação:** `tsc --noEmit` sem erros; `npm run test:unit` com 7/7; `next build` concluído; `eslint` com os mesmos 5 erros e 1 aviso que já existiam; `test:smoke` com as 5 verificações públicas aprovadas. Verificação visual em navegador (1440, 1024 e 390 px) com uma API simulada; os cinco modais mantiveram dimensões, fontes, raios e espaçamentos, e o menu de conta manteve a posição na largura de 1440 px.
+
+**Observações:** Não houve teste com o backend real nem login real. Os testes do backend não foram executados, pois nenhum arquivo do backend mudou.
+
 ## 5. Modelo de registro
 
 ### DD/MM/AAAA — Título da atividade

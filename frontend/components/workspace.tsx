@@ -13,6 +13,7 @@ import {
 import {
     BUSINESS_TIMEZONE,
     occupiedIntervals,
+    statusAt,
     timeLabel,
     type Availability,
     type Room,
@@ -22,6 +23,13 @@ import { ReservationForm } from "@/components/reservation-form";
 import { ReservationList } from "@/components/reservation-list";
 import { DeactivateRoomDialog, RoomForm } from "@/components/room-admin";
 import { Icon } from "@/components/ui/icon";
+import { DayBar } from "@/components/day-bar";
+import { RoomList } from "@/components/room-list";
+import {
+    shortDate,
+    UpcomingList,
+    useUpcomingReservations,
+} from "@/components/upcoming-reservations";
 
 type DayResult = { data?: Availability; error?: string };
 const dateLabel = (date: Date) =>
@@ -82,13 +90,22 @@ function RoomWorkspace({ user, today }: { user: User; today: Date }) {
     const resultKey = (day: string) => `${roomId}:${day}`;
     const selectedResult = records[resultKey(selectedKey)];
     const todayResult = records[resultKey(todayKey)];
-    const nextFreeToday = todayResult?.data?.is_active
-        ? [...todayResult.data.free_intervals]
-                .filter((interval) => Date.parse(interval.end_at) > nowTs)
-                .sort((a, b) => Date.parse(a.start_at) - Date.parse(b.start_at))[0]
-        : undefined;
-    const availableNow =
-        !!nextFreeToday && Date.parse(nextFreeToday.start_at) <= nowTs;
+    const isAdmin = user.role === "admin";
+    const upcoming = useUpcomingReservations({
+        enabled: section === "agenda",
+        isAdmin,
+        today: todayKey,
+        now: nowTs,
+        version: retry,
+    });
+    const title =
+        section === "agenda"
+            ? "Agenda"
+            : section === "rooms"
+                ? "Salas"
+                : isAdmin
+                    ? "Reservas"
+                    : "Minhas reservas";
 
     useEffect(() => {
         const controller = new AbortController();
@@ -208,27 +225,19 @@ function RoomWorkspace({ user, today }: { user: User; today: Date }) {
                 </span>
             );
         const data = records[resultKey(day)]?.data;
-        if (!data) return null;
-        if (status.kind === "free")
-            return (
-                <span className="calendar-event own-event">
-                    <b>Dia livre</b>
-                </span>
-            );
-        const free = data.free_intervals[0];
-        if (!free)
-            return (
-                <span className="calendar-event">
-                    <b>Ocupado o dia todo</b>
-                </span>
-            );
-        const extra = data.free_intervals.length - 1;
+        // Free days stay blank so that days with reservations stand out.
+        if (!data || status.kind === "free") return null;
+        const occupied = occupiedIntervals(data);
         return (
-            <span className="calendar-event own-event">
+            <span className="calendar-event">
                 <b>
-                    {timeLabel(free.start_at)}–{timeLabel(free.end_at)}
+                    {data.free_intervals.length
+                        ? `${timeLabel(occupied[0].start_at)}–${timeLabel(occupied[0].end_at)}`
+                        : "Lotado"}
                 </b>
-                <span>{extra > 0 ? `+${extra} livre` : "Livre"}</span>
+                {data.free_intervals.length > 0 && occupied.length > 1 && (
+                    <span>+{occupied.length - 1}</span>
+                )}
             </span>
         );
     }
@@ -252,7 +261,6 @@ function RoomWorkspace({ user, today }: { user: User; today: Date }) {
                         <span className="brand-period">.</span>
                     </span>
                 </Link>
-                <p className="sidebar-caption">ESPAÇO PARA BOAS IDEIAS</p>
                 <nav aria-label="Navegação principal">
                     {(
                         [
@@ -260,8 +268,8 @@ function RoomWorkspace({ user, today }: { user: User; today: Date }) {
                             ["rooms", "room", "Salas"],
                             [
                                 "reservations",
-                                "calendar",
-                                user.role === "admin" ? "Reservas" : "Minhas reservas",
+                                "list",
+                                isAdmin ? "Reservas" : "Minhas reservas",
                             ],
                         ] as const
                     ).map(([id, icon, label]) => (
@@ -279,7 +287,6 @@ function RoomWorkspace({ user, today }: { user: User; today: Date }) {
             </aside>
             <main className="workspace-main">
                 <div className="workspace-topline">
-                    <span>SEU ESPAÇO DE TRABALHO</span>
                     <AccountMenu
                         user={user}
                         loggingOut={loggingOut}
@@ -288,48 +295,21 @@ function RoomWorkspace({ user, today }: { user: User; today: Date }) {
                 </div>
                 {logoutError && <p role="alert">{logoutError}</p>}
                 <header className="workspace-heading">
-                    <div>
-                        <p className="form-eyebrow">ORGANIZE. CONECTE. ACONTEÇA.</p>
-                        <h1>
-                            {section === "agenda"
-                                ? "Dê espaço ao próximo encontro."
-                                : section === "reservations"
-                                    ? "Seus encontros, em um só lugar."
-                                    : "O lugar certo para cada ideia."}
-                        </h1>
-                        <p>
-                            {section === "agenda"
-                                ? "Escolha uma sala e consulte os horários para reunir sua equipe."
-                                : section === "reservations"
-                                    ? "Acompanhe as reservas e organize seus próximos encontros."
-                                    : "Conheça os espaços e encontre o melhor lugar para sua próxima conversa."}
-                        </p>
-                    </div>
+                    <h1>{title}</h1>
                     <div className="workspace-header-actions">
                         <button
                             type="button"
-                            className="outline-button refresh-rooms"
+                            className="btn btn-outline btn-icon"
+                            aria-label="Atualizar dados"
+                            title="Atualizar dados"
                             onClick={refresh}
                             disabled={roomsLoading}
                         >
-                            Atualizar dados
+                            <Icon name="refresh" />
                         </button>
-                        {section === "rooms" && user.role === "admin" && (
-                            <button
-                                type="button"
-                                className="primary-button new-room"
-                                disabled={roomsLoading}
-                                onClick={() => {
-                                    setNotice("");
-                                    setRoomEditor("new");
-                                }}
-                            >
-                                Nova sala
-                            </button>
-                        )}
                         <button
                             type="button"
-                            className="primary-button new-reservation"
+                            className={`btn ${section === "rooms" && isAdmin ? "btn-outline" : "btn-primary"}`}
                             disabled={
                                 roomsLoading ||
                                 !!roomsError ||
@@ -340,12 +320,27 @@ function RoomWorkspace({ user, today }: { user: User; today: Date }) {
                                 setReservationOpen(true);
                             }}
                         >
+                            <Icon name="calendarPlus" />
                             Nova reserva
                         </button>
+                        {section === "rooms" && isAdmin && (
+                            <button
+                                type="button"
+                                className="btn btn-primary"
+                                disabled={roomsLoading}
+                                onClick={() => {
+                                    setNotice("");
+                                    setRoomEditor("new");
+                                }}
+                            >
+                                <Icon name="plus" />
+                                Nova sala
+                            </button>
+                        )}
                     </div>
                 </header>
                 {notice && (
-                    <p className="preview-message reservation-success" role="status">
+                    <p className="preview-message page-notice" role="status">
                         {notice}
                     </p>
                 )}
@@ -357,445 +352,342 @@ function RoomWorkspace({ user, today }: { user: User; today: Date }) {
                         onChanged={refresh}
                     />
                 ) : roomsLoading ? (
-                    <p className="workspace-state" role="status">
+                    <p className="card workspace-state" role="status">
                         Carregando salas…
                     </p>
                 ) : roomsError ? (
-                    <div className="workspace-state" role="alert">
+                    <div className="card workspace-state" role="alert">
                         <p>{roomsError}</p>
-                        <button className="outline-button" type="button" onClick={refresh}>
+                        <button className="btn btn-outline" type="button" onClick={refresh}>
                             Tentar novamente
                         </button>
                     </div>
                 ) : !rooms.length ? (
-                    <section className="workspace-state">
-                        <Icon name="room" />
+                    <section className="card workspace-state">
                         <h2>Ainda não há salas cadastradas.</h2>
                         <p>
                             As salas aparecerão aqui quando forem cadastradas por um
                             administrador.
                         </p>
                     </section>
+                ) : section === "rooms" ? (
+                    <RoomList
+                        rooms={rooms}
+                        today={todayKey}
+                        now={nowTs}
+                        version={retry}
+                        isAdmin={isAdmin}
+                        onOpenAgenda={(item) => {
+                            setRoomId(String(item.id));
+                            setSection("agenda");
+                        }}
+                        onEdit={(item) => {
+                            setNotice("");
+                            setRoomEditor(item);
+                        }}
+                        onDeactivate={(item) => {
+                            setNotice("");
+                            setDeactivatingRoom(item);
+                        }}
+                    />
                 ) : (
-                    <>
-                        {section === "rooms" ? (
-                            <section
-                                className="rooms-grid live-rooms"
-                                aria-label="Salas cadastradas"
-                            >
-                                {rooms.map((item, index) => (
-                                    <article className="room-preview-card" key={item.id}>
-                                        <div
-                                            className={`room-art room-art-${index % 4}`}
-                                            aria-hidden="true"
-                                        >
-                                            <div className="top-view-table">
-                                                <span />
-                                                <span />
-                                                <span />
-                                                <span />
-                                            </div>
-                                            <span className="room-art-plant">✳</span>
-                                        </div>
-                                        <div className="room-preview-body">
-                                            <span
-                                                className={`room-badge ${item.is_active ? "" : "inactive"}`}
-                                            >
-                                                {item.is_active ? "Ativa" : "Inativa"}
-                                            </span>
-                                            <h2>{item.name}</h2>
-                                            <p>
-                                                {item.location}
-                                                {item.number ? ` · Nº ${item.number}` : ""}
+                    room && (
+                        <>
+                            <section className="room-toolbar" aria-label="Sala selecionada">
+                                <label>
+                                    Sala
+                                    <select
+                                        className="control"
+                                        value={roomId}
+                                        onChange={(event) => setRoomId(event.target.value)}
+                                    >
+                                        {rooms.map((item) => (
+                                            <option value={item.id} key={item.id}>
+                                                {item.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </label>
+                                <span className="cell-meta">
+                                    <Icon name="users" />
+                                    {room.capacity} pessoas
+                                </span>
+                                <span className="cell-meta">
+                                    <Icon name="mapPin" />
+                                    {room.location}
+                                    {room.number ? ` · Nº ${room.number}` : ""}
+                                </span>
+                                <span
+                                    className={`badge ${room.is_active ? "badge-success" : "badge-neutral"}`}
+                                >
+                                    <Icon name={room.is_active ? "check" : "unavailable"} />
+                                    {room.is_active ? "Sala ativa" : "Sala inativa"}
+                                </span>
+                            </section>
+                            <section className="card summary-strip" aria-label="Resumo">
+                                <NowSummary result={todayResult} now={nowTs} />
+                                <TodaySummary result={todayResult} />
+                                <div>
+                                    <h2>{isAdmin ? "Próxima reserva" : "Sua próxima reserva"}</h2>
+                                    {upcoming.error ? (
+                                        <p className="summary-value">Indisponível</p>
+                                    ) : !upcoming.items ? (
+                                        <p className="summary-value">Consultando…</p>
+                                    ) : upcoming.items[0] ? (
+                                        <>
+                                            <p className="summary-value is-warning">
+                                                {shortDate(upcoming.items[0].start_at)} ·{" "}
+                                                {timeLabel(upcoming.items[0].start_at)}
                                             </p>
-                                            <p>Até {item.capacity} pessoas</p>
-                                            <div className="room-preview-actions">
+                                            <p>
+                                                {rooms.find(
+                                                    (item) => item.id === upcoming.items?.[0]?.room_id,
+                                                )?.name}
+                                            </p>
+                                        </>
+                                    ) : (
+                                        <p className="summary-value">Nenhuma</p>
+                                    )}
+                                </div>
+                            </section>
+                            <div className="agenda-layout">
+                                <section
+                                    className="card calendar-card"
+                                    aria-label="Calendário da sala"
+                                >
+                                    <div className="calendar-toolbar">
+                                        <h2 aria-live="polite">
+                                            {view === "day"
+                                                ? dateLabel(cursor)
+                                                : view === "week"
+                                                    ? `${dateLabel(days[0])} – ${dateLabel(days[6])}`
+                                                    : cursor.toLocaleDateString("pt-BR", {
+                                                            month: "long",
+                                                            year: "numeric",
+                                                        })}
+                                        </h2>
+                                        <div className="calendar-navigation">
+                                            <button
+                                                type="button"
+                                                aria-label="Período anterior"
+                                                onClick={() =>
+                                                    setCursor(movePeriod(cursor, view, -1))
+                                                }
+                                            >
+                                                ‹
+                                            </button>
+                                            <button
+                                                type="button"
+                                                aria-label="Próximo período"
+                                                onClick={() =>
+                                                    setCursor(movePeriod(cursor, view, 1))
+                                                }
+                                            >
+                                                ›
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className="today-button"
+                                                onClick={() => {
+                                                    setCursor(today);
+                                                    setSelected(today);
+                                                }}
+                                            >
+                                                Hoje
+                                            </button>
+                                        </div>
+                                        <div
+                                            className="calendar-views"
+                                            role="group"
+                                            aria-label="Visualização do calendário"
+                                        >
+                                            {(
+                                                [
+                                                    ["day", "Dia"],
+                                                    ["week", "Semana"],
+                                                    ["month", "Mês"],
+                                                ] as const
+                                            ).map(([value, label]) => (
                                                 <button
                                                     type="button"
-                                                    className="outline-button"
+                                                    key={value}
+                                                    aria-pressed={view === value}
                                                     onClick={() => {
-                                                        setRoomId(String(item.id));
-                                                        setSection("agenda");
+                                                        setView(value);
+                                                        setCursor(selected);
                                                     }}
                                                 >
-                                                    Ver agenda
+                                                    {label}
                                                 </button>
-                                                {user.role === "admin" && (
-                                                    <>
-                                                        <button
-                                                            type="button"
-                                                            className="outline-button"
-                                                            onClick={() => {
-                                                                setNotice("");
-                                                                setRoomEditor(item);
-                                                            }}
-                                                        >
-                                                            Editar
-                                                        </button>
-                                                        {item.is_active && (
-                                                            <button
-                                                                type="button"
-                                                                className="outline-button"
-                                                                onClick={() => {
-                                                                    setNotice("");
-                                                                    setDeactivatingRoom(item);
-                                                                }}
-                                                            >
-                                                                Desativar
-                                                            </button>
-                                                        )}
-                                                    </>
-                                                )}
-                                            </div>
+                                            ))}
                                         </div>
-                                    </article>
-                                ))}
-                            </section>
-                        ) : (
-                            room && (
-                                <>
-                                    <section
-                                        className="room-summary live-summary"
-                                        aria-label="Sala selecionada"
-                                    >
-                                        <div className="room-summary-main">
-                                            <span className="summary-icon">
-                                                <Icon name="room" />
-                                            </span>
-                                            <div>
-                                                <label htmlFor="room-filter">SALA DE REUNIÃO</label>
-                                                <div className="select-container">
-                                                    <select
-                                                        id="room-filter"
-                                                        value={roomId}
-                                                        onChange={(event) => setRoomId(event.target.value)}
-                                                    >
-                                                        {rooms.map((item) => (
-                                                            <option value={item.id} key={item.id}>
-                                                                {item.name}
-                                                            </option>
-                                                        ))}
-                                                    </select>
-                                                </div>
-                                                <p>
-                                                    {room.capacity} pessoas · {room.location}
-                                                    {room.number ? ` · Nº ${room.number}` : ""}
-                                                </p>
-                                            </div>
-                                        </div>
-                                        <div className="room-summary-status">
-                                            <span
-                                                className={`room-badge ${room.is_active ? "" : "inactive"}`}
-                                            >
-                                                {room.is_active ? "Sala ativa" : "Sala inativa"}
-                                            </span>
-                                            <p>
-                                                {room.is_active
-                                                    ? "Consulte a disponibilidade por data."
-                                                    : "Esta sala não aceita novas reservas."}
-                                            </p>
-                                        </div>
-                                    </section>
-                                    <section
-                                        className="status-row"
-                                        aria-label="Status da sala agora"
-                                    >
-                                        <article className="status-card">
-                                            <span className="status-card-icon">
-                                                <Icon name="room" />
-                                            </span>
-                                            <div>
-                                                <p className="form-eyebrow">DISPONIBILIDADE AGORA</p>
-                                                {!todayResult ? (
-                                                    <p role="status">Consultando…</p>
-                                                ) : todayResult.error || !todayResult.data ? (
-                                                    <p>Não foi possível consultar.</p>
-                                                ) : !todayResult.data.is_active ? (
-                                                    <>
-                                                        <h3>Sala inativa</h3>
-                                                        <p>Esta sala não aceita novas reservas.</p>
-                                                    </>
-                                                ) : availableNow ? (
-                                                    <>
-                                                        <h3>Disponível</h3>
-                                                        <p>A sala está livre neste momento.</p>
-                                                    </>
-                                                ) : (
-                                                    <>
-                                                        <h3>Ocupada</h3>
-                                                        <p>A sala está ocupada neste momento.</p>
-                                                    </>
-                                                )}
-                                            </div>
-                                        </article>
-                                        <article className="status-card">
-                                            <span className="status-card-icon">
-                                                <Icon name="calendar" />
-                                            </span>
-                                            <div>
-                                                <p className="form-eyebrow">
-                                                    PRÓXIMO HORÁRIO LIVRE HOJE
-                                                </p>
-                                                {!todayResult ? (
-                                                    <p role="status">Consultando…</p>
-                                                ) : todayResult.error || !todayResult.data ? (
-                                                    <p>Não foi possível consultar.</p>
-                                                ) : !todayResult.data.is_active ? (
-                                                    <p>Sala inativa até novo aviso.</p>
-                                                ) : nextFreeToday ? (
-                                                    <p>
-                                                        {availableNow
-                                                            ? "Até "
-                                                            : `${timeLabel(nextFreeToday.start_at)} – `}
-                                                        {timeLabel(nextFreeToday.end_at)}.
-                                                    </p>
-                                                ) : (
-                                                    <p>Nenhum horário livre restante hoje.</p>
-                                                )}
-                                            </div>
-                                        </article>
-                                    </section>
-                                    <div className="agenda-layout">
-                                        <section
-                                            className="calendar-card"
-                                            aria-label="Calendário da sala"
-                                        >
-                                            <div className="calendar-toolbar">
-                                                <div className="calendar-navigation">
-                                                    <button
-                                                        type="button"
-                                                        aria-label="Período anterior"
-                                                        onClick={() =>
-                                                            setCursor(movePeriod(cursor, view, -1))
-                                                        }
-                                                    >
-                                                        ‹
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        aria-label="Próximo período"
-                                                        onClick={() =>
-                                                            setCursor(movePeriod(cursor, view, 1))
-                                                        }
-                                                    >
-                                                        ›
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        className="today-button"
-                                                        onClick={() => {
-                                                            setCursor(today);
-                                                            setSelected(today);
-                                                        }}
-                                                    >
-                                                        Hoje
-                                                    </button>
-                                                </div>
-                                                <h2 aria-live="polite">
-                                                    {view === "day"
-                                                        ? dateLabel(cursor)
-                                                        : view === "week"
-                                                            ? `${dateLabel(days[0])} – ${dateLabel(days[6])}`
-                                                            : cursor.toLocaleDateString("pt-BR", {
-                                                                    month: "long",
-                                                                    year: "numeric",
-                                                                })}
-                                                </h2>
-                                                <div
-                                                    className="calendar-views"
-                                                    role="group"
-                                                    aria-label="Visualização do calendário"
-                                                >
-                                                    {(
-                                                        [
-                                                            ["day", "Dia"],
-                                                            ["week", "Semana"],
-                                                            ["month", "Mês"],
-                                                        ] as const
-                                                    ).map(([value, label]) => (
-                                                        <button
-                                                            type="button"
-                                                            key={value}
-                                                            aria-pressed={view === value}
-                                                            onClick={() => {
-                                                                setView(value);
-                                                                setCursor(selected);
-                                                            }}
-                                                        >
-                                                            {label}
-                                                        </button>
+                                    </div>
+                                    <div className="calendar-scroll">
+                                        {view === "month" ? (
+                                            <div className="month-calendar">
+                                                <div className="weekdays">
+                                                    {[
+                                                        "Seg",
+                                                        "Ter",
+                                                        "Qua",
+                                                        "Qui",
+                                                        "Sex",
+                                                        "Sáb",
+                                                        "Dom",
+                                                    ].map((day) => (
+                                                        <span key={day}>{day}</span>
                                                     ))}
                                                 </div>
+                                                <div className="month-grid">
+                                                    {days.map((day) => {
+                                                        const key = dateKey(day);
+                                                        const status = dayStatus(key);
+                                                        return (
+                                                            <button
+                                                                type="button"
+                                                                key={key}
+                                                                className={`calendar-day ${day.getMonth() !== cursor.getMonth() ? "outside-month" : ""} ${key === selectedKey ? "selected-day" : ""}`}
+                                                                aria-label={`${dateLabel(day)}, ${status.label}`}
+                                                                aria-pressed={key === selectedKey}
+                                                                onClick={() => chooseDay(day)}
+                                                            >
+                                                                <span
+                                                                    className={`day-number ${key === dateKey(today) ? "is-today" : ""}`}
+                                                                >
+                                                                    {day.getDate()}
+                                                                </span>
+                                                                {monthCell(key)}
+                                                            </button>
+                                                        );
+                                                    })}
+                                                </div>
                                             </div>
-                                            <div className="calendar-scroll">
-                                                {view === "month" ? (
-                                                    <div className="month-calendar">
-                                                        <div className="weekdays">
-                                                            {[
-                                                                "Seg",
-                                                                "Ter",
-                                                                "Qua",
-                                                                "Qui",
-                                                                "Sex",
-                                                                "Sáb",
-                                                                "Dom",
-                                                            ].map((day) => (
-                                                                <span key={day}>{day}</span>
-                                                            ))}
-                                                        </div>
-                                                        <div className="month-grid">
-                                                            {days.map((day) => {
-                                                                const key = dateKey(day);
-                                                                const status = dayStatus(key);
-                                                                return (
-                                                                    <button
-                                                                        type="button"
-                                                                        key={key}
-                                                                        className={`calendar-day ${day.getMonth() !== cursor.getMonth() ? "outside-month" : ""} ${key === selectedKey ? "selected-day" : ""}`}
-                                                                        aria-label={`${dateLabel(day)}, ${status.label}`}
-                                                                        aria-pressed={key === selectedKey}
-                                                                        onClick={() => chooseDay(day)}
-                                                                    >
-                                                                        <span
-                                                                            className={`day-number ${key === dateKey(today) ? "is-today" : ""}`}
+                                        ) : (
+                                            <div
+                                                className={`schedule-view ${view === "week" ? "week-schedule" : "day-schedule"}`}
+                                            >
+                                                {days.map((day) => {
+                                                    const key = dateKey(day);
+                                                    const value = records[resultKey(key)];
+                                                    return (
+                                                        <div className="schedule-column" key={key}>
+                                                            <button
+                                                                type="button"
+                                                                className="schedule-date"
+                                                                aria-pressed={key === selectedKey}
+                                                                onClick={() => chooseDay(day)}
+                                                            >
+                                                                {day.toLocaleDateString("pt-BR", {
+                                                                    weekday: "short",
+                                                                })}
+                                                                <strong>{day.getDate()}</strong>
+                                                            </button>
+                                                            {value?.data?.is_active ? (
+                                                                [
+                                                                    ...value.data.free_intervals.map(
+                                                                        (item) => ({ ...item, busy: false }),
+                                                                    ),
+                                                                    ...occupiedIntervals(value.data).map(
+                                                                        (item) => ({ ...item, busy: true }),
+                                                                    ),
+                                                                ]
+                                                                    .sort(
+                                                                        (a, b) =>
+                                                                            Date.parse(a.start_at) -
+                                                                            Date.parse(b.start_at),
+                                                                    )
+                                                                    .map((interval) => (
+                                                                        <div
+                                                                            className={`schedule-event ${interval.busy ? "is-busy" : ""}`}
+                                                                            key={interval.start_at}
                                                                         >
-                                                                            {day.getDate()}
-                                                                        </span>
-                                                                        {monthCell(key)}
-                                                                    </button>
-                                                                );
-                                                            })}
+                                                                            <strong>
+                                                                                {timeLabel(interval.start_at)} –{" "}
+                                                                                {timeLabel(interval.end_at)}
+                                                                            </strong>
+                                                                            <span>
+                                                                                {interval.busy ? "Ocupado" : "Livre"}
+                                                                            </span>
+                                                                        </div>
+                                                                    ))
+                                                            ) : (
+                                                                <p className="schedule-empty">
+                                                                    {dayStatus(key).label}
+                                                                </p>
+                                                            )}
                                                         </div>
-                                                    </div>
-                                                ) : (
-                                                    <div
-                                                        className={`schedule-view ${view === "week" ? "week-schedule" : "day-schedule"}`}
-                                                    >
-                                                        {days.map((day) => {
-                                                            const key = dateKey(day);
-                                                            const value = records[resultKey(key)];
-                                                            return (
-                                                                <div className="schedule-column" key={key}>
-                                                                    <button
-                                                                        type="button"
-                                                                        className="schedule-date"
-                                                                        aria-pressed={key === selectedKey}
-                                                                        onClick={() => chooseDay(day)}
-                                                                    >
-                                                                        {day.toLocaleDateString("pt-BR", {
-                                                                            weekday: "short",
-                                                                        })}
-                                                                        <strong>{day.getDate()}</strong>
-                                                                    </button>
-                                                                    {value?.data?.is_active ? (
-                                                                        value.data.free_intervals.length ? (
-                                                                            value.data.free_intervals.map(
-                                                                                (interval) => (
-                                                                                    <div
-                                                                                        className="schedule-event own-event"
-                                                                                        key={interval.start_at}
-                                                                                    >
-                                                                                        <strong>
-                                                                                            {timeLabel(interval.start_at)} –{" "}
-                                                                                            {timeLabel(interval.end_at)}
-                                                                                        </strong>
-                                                                                        <span>Horário livre</span>
-                                                                                    </div>
-                                                                                ),
-                                                                            )
-                                                                        ) : (
-                                                                            <p className="schedule-empty">
-                                                                                Sem horários livres
-                                                                            </p>
-                                                                        )
-                                                                    ) : (
-                                                                        <p className="schedule-empty">
-                                                                            {dayStatus(key).label}
-                                                                        </p>
-                                                                    )}
-                                                                </div>
-                                                            );
-                                                        })}
-                                                    </div>
-                                                )}
+                                                    );
+                                                })}
                                             </div>
-                                            <div className="calendar-legend">
-                                                <span>
-                                                    <i className="legend-own" />
-                                                    Livre
-                                                </span>
-                                                <span>
-                                                    <i className="legend-busy" />
-                                                    Ocupado ou parcialmente livre
-                                                </span>
-                                                <span>
-                                                    <i className="legend-selected" />
-                                                    Dia selecionado
-                                                </span>
-                                                <small>
-                                                    Horários de Teresina (UTC−3) · A consulta não garante
-                                                    a reserva.
-                                                </small>
-                                            </div>
-                                        </section>
-                                        <aside className="agenda-details">
-                                            <section className="detail-card selected-date-card">
-                                                <p className="form-eyebrow">SEU DIA, ORGANIZADO</p>
-                                                <h2>{dateLabel(selected)}</h2>
-                                                <p className="detail-subtitle">
-                                                    {room.name} · Disponibilidade
-                                                </p>
-                                                {!selectedResult ? (
-                                                    <p role="status">Consultando horários…</p>
-                                                ) : selectedResult.error ? (
-                                                    <div role="alert">
-                                                        <p>{selectedResult.error}</p>
-                                                        <button
-                                                            type="button"
-                                                            className="outline-button"
-                                                            onClick={refresh}
-                                                        >
-                                                            Tentar novamente
-                                                        </button>
-                                                    </div>
-                                                ) : (
-                                                    selectedResult.data && (
-                                                        <DayDetails day={selectedResult.data} />
-                                                    )
-                                                )}
+                                        )}
+                                    </div>
+                                    <div className="calendar-legend">
+                                        <span>
+                                            <i className="legend-busy" />
+                                            Horário ocupado
+                                        </span>
+                                        <span>
+                                            <i className="legend-free" />
+                                            Sem marcação: dia livre
+                                        </span>
+                                        <small>
+                                            Horários de Teresina (UTC−3) · A consulta não garante
+                                            a reserva.
+                                        </small>
+                                    </div>
+                                </section>
+                                <aside className="agenda-details">
+                                    <section className="card detail-card">
+                                        <h2 className="detail-date">
+                                            {selected.toLocaleDateString("pt-BR", {
+                                                weekday: "long",
+                                                day: "numeric",
+                                                month: "long",
+                                            })}
+                                        </h2>
+                                        <p className="detail-subtitle">{room.name}</p>
+                                        {!selectedResult ? (
+                                            <p role="status">Consultando horários…</p>
+                                        ) : selectedResult.error ? (
+                                            <div role="alert">
+                                                <p>{selectedResult.error}</p>
                                                 <button
                                                     type="button"
-                                                    className="outline-button"
-                                                    disabled={
-                                                        !room.is_active ||
-                                                        selectedResult?.data?.is_active === false
-                                                    }
-                                                    onClick={() => {
-                                                        setNotice("");
-                                                        setReservationOpen(true);
-                                                    }}
+                                                    className="btn btn-outline"
+                                                    onClick={refresh}
                                                 >
-                                                    Reservar nesta data
+                                                    Tentar novamente
                                                 </button>
-                                            </section>
-                                            <section className="booking-tip">
-                                                <span aria-hidden="true">✳</span>
-                                                <h2>
-                                                    Uma boa reunião
-                                                    <br />
-                                                    começa por aqui.
-                                                </h2>
-                                                <p>
-                                                    Selecione uma data para conferir os intervalos livres.
-                                                    A disponibilidade pode mudar após a consulta.
-                                                </p>
-                                            </section>
-                                        </aside>
-                                    </div>
-                                </>
-                            )
-                        )}
-                    </>
+                                            </div>
+                                        ) : (
+                                            selectedResult.data && (
+                                                <DayDetails day={selectedResult.data} />
+                                            )
+                                        )}
+                                        <button
+                                            type="button"
+                                            className="btn btn-outline detail-action"
+                                            disabled={
+                                                !room.is_active ||
+                                                selectedResult?.data?.is_active === false
+                                            }
+                                            onClick={() => {
+                                                setNotice("");
+                                                setReservationOpen(true);
+                                            }}
+                                        >
+                                            Reservar nesta data
+                                        </button>
+                                    </section>
+                                    <UpcomingList
+                                        upcoming={upcoming}
+                                        rooms={rooms}
+                                        title={isAdmin ? "Próximas reservas" : "Suas próximas reservas"}
+                                    />
+                                </aside>
+                            </div>
+                        </>
+                    )
                 )}
                 {reservationOpen && (
                     <ReservationForm
@@ -850,10 +742,6 @@ function RoomWorkspace({ user, today }: { user: User; today: Date }) {
                         }}
                     />
                 )}
-                <footer className="workspace-footer">
-                    <span>Sala Livre</span>
-                    <span>Menos tempo organizando. Mais tempo fazendo acontecer.</span>
-                </footer>
             </main>
         </div>
     );
@@ -933,6 +821,65 @@ function AccountMenu({
     );
 }
 
+function NowSummary({ result, now }: { result?: DayResult; now: number }) {
+    let value = "Consultando…";
+    let note = "";
+    let tone = "";
+    if (result?.error) value = "Indisponível";
+    else if (result?.data && !result.data.is_active) {
+        value = "Sala inativa";
+        note = "Não aceita novas reservas";
+    } else if (result?.data) {
+        const status = statusAt(result.data, now);
+        if (status.kind === "free") {
+            value = "Livre";
+            note = `até as ${timeLabel(status.until)}`;
+            tone = "is-success";
+        } else if (status.kind === "busy") {
+            value = "Ocupada";
+            note = status.freeAt
+                ? `livre a partir das ${timeLabel(status.freeAt)}`
+                : "sem horários livres até o fechamento";
+            tone = "is-warning";
+        } else {
+            value = "Fora do horário";
+            note = "Funcionamento das 07h às 20h";
+        }
+    }
+    return (
+        <div>
+            <h2>Agora</h2>
+            <p className={`summary-value ${tone}`}>{value}</p>
+            <p>{note}</p>
+        </div>
+    );
+}
+
+function TodaySummary({ result }: { result?: DayResult }) {
+    const occupied = result?.data ? occupiedIntervals(result.data) : [];
+    return (
+        <div>
+            <h2>Ocupação hoje</h2>
+            <p className="summary-value">
+                {result?.error
+                    ? "Indisponível"
+                    : !result?.data
+                        ? "Consultando…"
+                        : !result.data.is_active
+                            ? "—"
+                            : occupied.length
+                                ? `${timeLabel(occupied[0].start_at)}–${timeLabel(occupied[0].end_at)}`
+                                : "Nenhuma reserva"}
+            </p>
+            <p>
+                {occupied.length > 1
+                    ? `e mais ${occupied.length - 1} período${occupied.length > 2 ? "s" : ""}`
+                    : ""}
+            </p>
+        </div>
+    );
+}
+
 function DayDetails({ day }: { day: Availability }) {
     if (!day.is_active)
         return (
@@ -943,14 +890,12 @@ function DayDetails({ day }: { day: Availability }) {
     const occupied = occupiedIntervals(day);
     return (
         <>
+            <DayBar data={day} />
             <h3 className="interval-heading">Horários livres</h3>
             {day.free_intervals.length ? (
                 day.free_intervals.map((interval) => (
-                    <div className="detail-event" key={interval.start_at}>
-                        <span className="event-line own-line" />
-                        <strong>
-                            {timeLabel(interval.start_at)} – {timeLabel(interval.end_at)}
-                        </strong>
+                    <div className="detail-event is-free" key={interval.start_at}>
+                        {timeLabel(interval.start_at)} – {timeLabel(interval.end_at)}
                     </div>
                 ))
             ) : (
@@ -960,11 +905,8 @@ function DayDetails({ day }: { day: Availability }) {
                 <>
                     <h3 className="interval-heading">Horários ocupados</h3>
                     {occupied.map((interval) => (
-                        <div className="detail-event" key={interval.start_at}>
-                            <span className="event-line" />
-                            <strong>
-                                {timeLabel(interval.start_at)} – {timeLabel(interval.end_at)}
-                            </strong>
+                        <div className="detail-event is-busy" key={interval.start_at}>
+                            {timeLabel(interval.start_at)} – {timeLabel(interval.end_at)}
                         </div>
                     ))}
                 </>
