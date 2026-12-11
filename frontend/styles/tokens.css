@@ -18,7 +18,10 @@
   /* Cor — superfície */
   --color-background: #f4f6f2;
   --color-surface: #ffffff;
+  --color-surface-subtle: #f0f0ed;
   --color-border: #e4e9df;
+  --color-border-strong: #d3d4cf;
+  --color-border-input: #868c95;
 
   /* Cor — semânticas de status */
   --color-status-free: #4d6934;
@@ -27,11 +30,16 @@
   --color-status-partial-bg: #e0eff1;
   --color-status-busy: #8a5a3e;
   --color-status-busy-bg: #f4e8df;
+  --color-status-warning: #855400;
+  --color-status-warning-bg: #fff1cc;
   --color-status-error: #8f3a2e;
   --color-status-error-bg: #fff1ed;
   --color-status-error-border: #ecd5cf;
+  --color-status-neutral: #515862;
+  --color-status-neutral-bg: #ecedea;
 
   /* Cor — linha do tempo e foco */
+  --color-timeline-free: #cde8d5;
   --color-timeline-busy: #f1c4ba;
   --color-focus: #7eaa61;
 
@@ -45,8 +53,15 @@
   --space-7: 48px;
 
   /* Raio */
+  --radius-badge: 6px;
   --radius-sm: 8px;
+  --radius-control: 10px;
+  --radius-card: 12px;
   --radius-lg: 14px;
+
+  /* Controles */
+  --control-height: 40px;
+  --control-height-sm: 36px;
 
   /* Sombra */
   --shadow-card: 0 3px 5px #244e3a0c;

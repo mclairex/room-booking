@@ -653,6 +653,38 @@ O modal só informava um conflito depois do envio, com o texto da API. As respos
 
 A disponibilidade é uma fotografia e pode ficar desatualizada. Reservas adjacentes aparecem como um único bloco. Horários já decorridos do dia atual continuam em verde, pois a API descreve o dia inteiro; a validação de horário passado impede o envio. As constantes das regras existem no backend e no frontend e precisam mudar juntas. Se o limite de reservas e uma sobreposição ocorrerem ao mesmo tempo, a interface prioriza o conflito de horário.
 
+### ADR-027 — Redesign das telas com identidade verde pontual
+
+#### Contexto
+
+O verde predominava em fundos, bordas, textos e botões, o que reduzia o contraste e fazia a cor perder significado. As telas tinham slogans, ilustrações e cartões grandes que afastavam as informações usadas no dia a dia. A estrutura dos modais e o menu de conta já estavam aprovados e não deveriam mudar.
+
+#### Decisão
+
+- Base neutra, com o verde da marca na barra lateral, na ação principal e no foco.
+- Cores semânticas: verde para disponível/ativa, âmbar para marcada/ocupada, vermelho para cancelada e ações destrutivas, azul para links e cinza para inativo. O status sempre traz texto, nunca apenas cor.
+- Tokens em `styles/tokens.css` e componentes de botão, campo, badge e faixa do dia em `styles/components.css`.
+- Salas e Reservas em tabelas que viram cartões em telas estreitas.
+- Agenda com resumo (agora, ocupação de hoje e próxima reserva) e destaque apenas para os dias ocupados.
+- O status `active` é exibido como "Marcada". Reservas passadas continuam "Marcada", esmaecidas; nenhum status novo foi criado e a API não mudou.
+- Os modais e o menu de conta receberam somente mudanças de cor.
+
+#### Justificativa
+
+Priorizar a informação operacional e dar significado às cores, sem alterar regras de negócio, contratos da API ou banco de dados.
+
+#### Alternativas consideradas
+
+- Biblioteca de componentes: adicionaria dependência e exigiria refazer os modais.
+- Endpoint de "próximas reservas" ou de disponibilidade de todas as salas: reduziria requisições, mas mudaria a API por motivo apenas visual.
+- Fonte nova (Instrument Sans, prevista na proposta): descartada porque mudaria a tipografia dos modais.
+
+#### Trade-offs
+
+- A tela Salas faz uma consulta de disponibilidade por sala ativa.
+- Para usuários comuns, que não podem filtrar a listagem, as próximas reservas são obtidas com até duas consultas (primeira e última página de 100 itens).
+- Os botões das telas (`.btn`) e os dos modais (`.primary-button`/`.outline-button`) são classes separadas, para não alterar o tamanho dos botões dos modais.
+
 ## Decisões pendentes
 
 Nenhuma decisão obrigatória do backend permanece pendente nesta revisão. Deploy público, observabilidade, CI, seed e frontend continuam opcionais. Ajustes de limites sob carga e coordenação de migrations para múltiplas réplicas dependem de um cenário de operação além desta entrega local.
